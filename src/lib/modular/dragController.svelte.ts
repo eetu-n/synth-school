@@ -9,23 +9,31 @@ import type {
   Vec2
 } from './types';
 import { computeRackLayout, type RackLayoutResult } from './rackLayout';
-import {
-  canConnect,
-  computeUnlockedNodes
-} from './patchGraph';
+import { canConnect, computeUnlockedNodes } from './patchGraph';
 import { evaluatePortSnap, type SnapResult } from './plugInsertion';
+
+const MOBILE_BREAKPOINT_PX = 768;
+const RECONNECT_UNLOCK_SCRUB = 0.5;
+const SNAP_COMMIT_THRESHOLD = 0.98;
+const SNAP_MIN_DURATION_MS = 90;
+const SNAP_MAX_DURATION_MS = 180;
+const WHEEL_LINE_DELTA_PX = 20;
 
 export interface DragState {
   type: 'new' | 'reconnect';
   sourceId: string;
   outputIndex: number;
+  /** Target node the cable was unplugged from when `type === 'reconnect'`. */
   originalTargetId?: string;
   to: Vec2;
   hoveredTargetId: string | null;
+  /** Combined alignment (`0..0.5`) and jack insertion (`0.5..1`) progress. */
   scrub: number;
+  /** True once the plug tip has entered the jack mouth closely enough to allow axial insertion. */
   insertUnlocked: boolean;
 }
 
+/** Snapshot captured on pointer release to drive the snap-in completion tween. */
 interface SnapOrigin {
   startScrub: number;
   startTo: Vec2;
@@ -42,142 +50,149 @@ export interface RackControllerConfig {
 }
 
 export class ModularDragController {
+  private config: RackControllerConfig;
+
+  // --- Viewport & layout ---
+
   containerEl = $state<HTMLElement | null>(null);
   containerWidth = $state(0);
   containerHeight = $state(0);
   isPanning = $state(false);
+
+  private measurements = $state<Record<string, NodeMeasurements>>({});
+  private panStart = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
+  private capturedPointerId: number | null = null;
+  private initialMobileSet = false;
+
+  isMobile = $derived(
+    this.containerWidth > 0
+      ? this.containerWidth < MOBILE_BREAKPOINT_PX
+      : typeof window !== 'undefined'
+        ? window.innerWidth < MOBILE_BREAKPOINT_PX
+        : false
+  );
+  axis = $derived<RackAxis>(this.isMobile ? 'y' : 'x');
+
+  private layout: RackLayoutResult = $derived.by(() =>
+    computeRackLayout(
+      this.config.getNodes(),
+      this.containerWidth,
+      this.containerHeight,
+      this.axis,
+      this.measurements
+    )
+  );
+  layoutedNodes: LayoutedModuleNode[] = $derived(this.layout.layoutedNodes);
+  rackWidth = $derived(this.layout.rackWidth);
+  rackHeight = $derived(this.layout.rackHeight);
+  nodeMap = $derived(new Map(this.layoutedNodes.map((n) => [n.id, n])));
+
+  // --- Drag & snap-in animation ---
+
   activeDrag = $state<DragState | null>(null);
 
-  isMobile: boolean;
-  axis: RackAxis;
-  layoutedNodes: LayoutedModuleNode[];
-  rackWidth: number;
-  rackHeight: number;
-  nodeMap: Map<string, LayoutedModuleNode>;
-  activePatches: PatchMap;
-  effectivePatches: PatchMap;
-  unlockedNodeIds: Set<string>;
-  connectableNodeIds: Set<string>;
-  displayedDrag: DragState | null;
-
-  private config: RackControllerConfig;
-  private measurements = $state<Record<string, NodeMeasurements>>({});
-  private layout: RackLayoutResult;
   private snapOrigin = $state<SnapOrigin | null>(null);
   private snapTween = new Tween(0);
+  /** Monotonic token invalidates stale tween callbacks if cancelled or interrupted. */
   private snapToken = 0;
   private destroyed = false;
   private rearBlockedTargets = new Set<string>();
   private lastWorldPos: Vec2 | null = null;
-  private capturedPointerId: number | null = null;
-  private panStart = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
-  private initialMobileSet = false;
+
+  /** Renders `activeDrag` directly while dragging, or blends alignment then insertion from `snapOrigin` via `snapTween` after release. */
+  displayedDrag: DragState | null = $derived.by(() => {
+    const drag = this.activeDrag;
+    if (!drag) return null;
+    const origin = this.snapOrigin;
+    if (!origin) return drag;
+
+    const ease = this.snapTween.current;
+    const scrub = origin.startScrub + (1 - origin.startScrub) * ease;
+    const alignT =
+      origin.startScrub >= 0.5
+        ? 1
+        : Math.min(1, (scrub - origin.startScrub) / (0.5 - origin.startScrub));
+
+    return {
+      ...drag,
+      scrub,
+      to: {
+        x: origin.startTo.x + (origin.targetPos.x - origin.startTo.x) * alignT,
+        y: origin.startTo.y + (origin.targetPos.y - origin.startTo.y) * alignT
+      }
+    };
+  });
+
+  // --- Patch graph state ---
+
+  /** Committed patches minus the cable currently being reconnected, freeing its original input jack for validation. */
+  activePatches: PatchMap = $derived.by(() => {
+    const patches = this.config.getPatches();
+    const drag = this.activeDrag;
+    if (
+      drag?.type === 'reconnect' &&
+      drag.originalTargetId &&
+      Object.hasOwn(patches, drag.originalTargetId)
+    ) {
+      const next = { ...patches };
+      delete next[drag.originalTargetId];
+      return next;
+    }
+    return patches;
+  });
+
+  /** Keeps a reconnecting cable active for unlocking while still pushed past the detent at its original jack, preventing the description panel from collapsing on first touch. */
+  effectivePatches: PatchMap = $derived.by(() => {
+    const drag = this.displayedDrag;
+    if (
+      drag?.type === 'reconnect' &&
+      drag.originalTargetId &&
+      drag.hoveredTargetId === drag.originalTargetId &&
+      drag.scrub > RECONNECT_UNLOCK_SCRUB
+    ) {
+      return {
+        ...this.activePatches,
+        [drag.originalTargetId]: { sourceId: drag.sourceId, outputIndex: drag.outputIndex }
+      };
+    }
+    return this.activePatches;
+  });
+
+  unlockedNodeIds: Set<string> = $derived.by(() =>
+    computeUnlockedNodes(this.config.getNodes(), this.effectivePatches)
+  );
+
+  /** While dragging, highlights all valid inputs for the active source; while idle, highlights locked inputs reachable from any unlocked module. */
+  connectableNodeIds: Set<string> = $derived.by(() => {
+    const nodes = this.config.getNodes();
+    const dragSourceId = this.activeDrag?.sourceId ?? null;
+    if (dragSourceId) {
+      return new Set(
+        nodes
+          .filter((n) => canConnect(nodes, this.activePatches, dragSourceId, n.id))
+          .map((n) => n.id)
+      );
+    }
+
+    return new Set(
+      nodes
+        .filter(
+          (n) =>
+            !this.unlockedNodeIds.has(n.id) &&
+            nodes.some(
+              (src) =>
+                this.unlockedNodeIds.has(src.id) &&
+                canConnect(nodes, this.activePatches, src.id, n.id)
+            )
+        )
+        .map((n) => n.id)
+    );
+  });
+
+  // --- Lifecycle ---
 
   constructor(config: RackControllerConfig) {
     this.config = config;
-
-    this.isMobile = $derived(
-      this.containerWidth > 0
-        ? this.containerWidth < 768
-        : typeof window !== 'undefined'
-          ? window.innerWidth < 768
-          : false
-    );
-    this.axis = $derived<RackAxis>(this.isMobile ? 'y' : 'x');
-
-    this.layout = $derived(
-      computeRackLayout(
-        this.config.getNodes(),
-        this.containerWidth,
-        this.containerHeight,
-        this.axis,
-        this.measurements
-      )
-    );
-    this.layoutedNodes = $derived(this.layout.layoutedNodes);
-    this.rackWidth = $derived(this.layout.rackWidth);
-    this.rackHeight = $derived(this.layout.rackHeight);
-    this.nodeMap = $derived(new Map(this.layoutedNodes.map((n) => [n.id, n])));
-
-    this.displayedDrag = $derived.by(() => {
-      const drag = this.activeDrag;
-      if (!drag) return null;
-      const origin = this.snapOrigin;
-      if (!origin) return drag;
-
-      const ease = this.snapTween.current;
-      const scrub = origin.startScrub + (1 - origin.startScrub) * ease;
-      const alignT =
-        origin.startScrub >= 0.5
-          ? 1
-          : Math.min(1, (scrub - origin.startScrub) / (0.5 - origin.startScrub));
-
-      return {
-        ...drag,
-        scrub,
-        to: {
-          x: origin.startTo.x + (origin.targetPos.x - origin.startTo.x) * alignT,
-          y: origin.startTo.y + (origin.targetPos.y - origin.startTo.y) * alignT
-        }
-      };
-    });
-
-    this.activePatches = $derived.by(() => {
-      const patches = this.config.getPatches();
-      const drag = this.activeDrag;
-      if (drag?.type === 'reconnect' && drag.originalTargetId && Object.hasOwn(patches, drag.originalTargetId)) {
-        const next = { ...patches };
-        delete next[drag.originalTargetId];
-        return next;
-      }
-      return patches;
-    });
-
-    this.effectivePatches = $derived.by(() => {
-      const drag = this.displayedDrag;
-      if (
-        drag?.type === 'reconnect' &&
-        drag.originalTargetId &&
-        drag.hoveredTargetId === drag.originalTargetId &&
-        drag.scrub > 0.5
-      ) {
-        return {
-          ...this.activePatches,
-          [drag.originalTargetId]: { sourceId: drag.sourceId, outputIndex: drag.outputIndex }
-        };
-      }
-      return this.activePatches;
-    });
-
-    this.unlockedNodeIds = $derived(
-      computeUnlockedNodes(this.config.getNodes(), this.effectivePatches)
-    );
-
-    this.connectableNodeIds = $derived.by(() => {
-      const nodes = this.config.getNodes();
-      const dragSourceId = this.activeDrag?.sourceId ?? null;
-      if (dragSourceId) {
-        return new Set(
-          nodes
-            .filter((n) => canConnect(nodes, this.activePatches, dragSourceId, n.id))
-            .map((n) => n.id)
-        );
-      }
-
-      return new Set(
-        nodes
-          .filter(
-            (n) =>
-              !this.unlockedNodeIds.has(n.id) &&
-              nodes.some(
-                (src) =>
-                  this.unlockedNodeIds.has(src.id) &&
-                  canConnect(nodes, this.activePatches, src.id, n.id)
-              )
-          )
-          .map((n) => n.id)
-      );
-    });
   }
 
   destroy() {
@@ -185,6 +200,8 @@ export class ModularDragController {
     this.cancelSnap();
     this.releasePointer();
   }
+
+  // --- Queries ---
 
   getNode(nodeId: string): LayoutedModuleNode | undefined {
     return this.nodeMap.get(nodeId);
@@ -205,38 +222,10 @@ export class ModularDragController {
     if (this.activeDrag?.sourceId === sourceId && this.activeDrag.outputIndex === outputIndex) {
       return false;
     }
-    return !Object.values(this.activePatches).some(
-      (p) => p.sourceId === sourceId && p.outputIndex === outputIndex
-    );
+    return !this.isOutputPatched(sourceId, outputIndex);
   }
 
-  updateMeasurements(id: string, next: NodeMeasurements) {
-    const prev = this.measurements[id];
-    if (
-      prev &&
-      prev.width === next.width &&
-      prev.chassisHeight === next.chassisHeight &&
-      prev.platformBottom === next.platformBottom
-    ) {
-      return;
-    }
-    this.measurements[id] = next;
-  }
-
-  syncMobileScroll() {
-    const axis = this.axis;
-    const h = this.containerHeight;
-    void this.rackHeight;
-
-    if (axis !== 'y') {
-      this.initialMobileSet = false;
-      return;
-    }
-    if (this.containerEl && h > 0 && !this.initialMobileSet) {
-      this.containerEl.scrollTop = this.containerEl.scrollHeight;
-      this.initialMobileSet = true;
-    }
-  }
+  // --- Patch commands ---
 
   connect(sourceId: string, outputIndex: number, targetId: string): boolean {
     const nodes = this.config.getNodes();
@@ -246,13 +235,7 @@ export class ModularDragController {
     if (!sourceNode || outputIndex < 0 || outputIndex >= (sourceNode.targets?.length ?? 0)) {
       return false;
     }
-    if (
-      Object.values(this.activePatches).some(
-        (p) => p.sourceId === sourceId && p.outputIndex === outputIndex
-      )
-    ) {
-      return false;
-    }
+    if (this.isOutputPatched(sourceId, outputIndex)) return false;
 
     this.config.onPatchesChange({
       ...this.activePatches,
@@ -285,19 +268,14 @@ export class ModularDragController {
     return false;
   }
 
+  // --- Drag & pointer event handlers ---
+
   startNewDrag(sourceId: string, outputIndex: number, event: PointerEvent) {
     this.finishSnapNow();
     if (!this.isOutputAvailable(sourceId, outputIndex)) return;
 
-    event.stopPropagation();
-    event.preventDefault();
-
-    const to = this.clientToWorld(event);
+    const to = this.beginPointerDrag(event);
     if (!to) return;
-
-    this.capturePointer(event.pointerId);
-    this.rearBlockedTargets.clear();
-    this.lastWorldPos = to;
 
     this.activeDrag = {
       type: 'new',
@@ -316,15 +294,8 @@ export class ModularDragController {
     const targetNode = this.nodeMap.get(targetId);
     if (!patch || !targetNode) return;
 
-    event.stopPropagation();
-    event.preventDefault();
-
-    const world = this.clientToWorld(event);
+    const world = this.beginPointerDrag(event);
     if (!world) return;
-
-    this.capturePointer(event.pointerId);
-    this.rearBlockedTargets.clear();
-    this.lastWorldPos = world;
 
     const { snap } = evaluatePortSnap(world, { x: 0, y: 0 }, targetNode.ports.input, {
       isEngaged: true,
@@ -370,62 +341,9 @@ export class ModularDragController {
 
     if (this.activeDrag) {
       const world = this.clientToWorld(event);
-      if (!world) return;
-
-      const velocity: Vec2 = {
-        x: this.lastWorldPos ? world.x - this.lastWorldPos.x : 0,
-        y: this.lastWorldPos ? world.y - this.lastWorldPos.y : 0
-      };
-      this.lastWorldPos = world;
-
-      const nodes = this.config.getNodes();
-      let matchedTargetId: string | null = null;
-      let matchedSnap: SnapResult | null = null;
-      let minDistance = Infinity;
-
-      for (const node of this.layoutedNodes) {
-        if (node.id === this.activeDrag.sourceId) continue;
-        if (!canConnect(nodes, this.activePatches, this.activeDrag.sourceId, node.id)) continue;
-
-        const isEngaged = this.activeDrag.hoveredTargetId === node.id;
-        const { snap, rearBlocked } = evaluatePortSnap(world, velocity, node.ports.input, {
-          isEngaged,
-          wasInsertUnlocked: isEngaged && this.activeDrag.insertUnlocked,
-          wasRearBlocked: this.rearBlockedTargets.has(node.id)
-        });
-
-        if (rearBlocked) {
-          this.rearBlockedTargets.add(node.id);
-        } else {
-          this.rearBlockedTargets.delete(node.id);
-        }
-
-        if (snap && snap.dist < minDistance) {
-          minDistance = snap.dist;
-          matchedTargetId = node.id;
-          matchedSnap = snap;
-        }
-      }
-
-      if (matchedTargetId && matchedSnap) {
-        this.activeDrag.to = matchedSnap.to;
-        this.activeDrag.hoveredTargetId = matchedTargetId;
-        this.activeDrag.scrub = matchedSnap.scrub;
-        this.activeDrag.insertUnlocked = matchedSnap.insertUnlocked;
-      } else {
-        this.activeDrag.to = world;
-        this.activeDrag.hoveredTargetId = null;
-        this.activeDrag.scrub = 0;
-        this.activeDrag.insertUnlocked = false;
-      }
+      if (world) this.updateDragSnap(world);
     } else if (this.isPanning) {
-      if (this.axis === 'x') {
-        this.containerEl.scrollLeft =
-          this.panStart.scrollLeft - (event.clientX - this.panStart.x);
-      } else {
-        this.containerEl.scrollTop =
-          this.panStart.scrollTop - (event.clientY - this.panStart.y);
-      }
+      this.updatePan(event);
     }
   }
 
@@ -443,29 +361,11 @@ export class ModularDragController {
     const targetNode = targetId ? this.nodeMap.get(targetId) : undefined;
 
     if (targetId && targetNode) {
-      const targetPos = targetNode.ports.input.pos;
-      if (drag.scrub >= 0.98) {
+      if (drag.scrub >= SNAP_COMMIT_THRESHOLD) {
         this.connect(drag.sourceId, drag.outputIndex, targetId);
         this.clearDragState();
       } else {
-        const duration = Math.min(180, Math.max(90, (1 - drag.scrub) * 180));
-        const token = ++this.snapToken;
-        const origin: SnapOrigin = {
-          startScrub: drag.scrub,
-          startTo: { ...drag.to },
-          targetPos: { ...targetPos },
-          sourceId: drag.sourceId,
-          outputIndex: drag.outputIndex,
-          targetId
-        };
-        this.snapOrigin = origin;
-        this.snapTween.set(0, { duration: 0 });
-        this.snapTween.set(1, { duration, easing: cubicOut }).then(() => {
-          if (this.snapToken !== token || this.destroyed) return;
-          this.snapOrigin = null;
-          this.connect(origin.sourceId, origin.outputIndex, origin.targetId);
-          this.clearDragState();
-        });
+        this.startSnapTween(drag, targetId, targetNode.ports.input.pos);
       }
     } else if (drag.type === 'reconnect' && drag.originalTargetId) {
       this.disconnect(drag.originalTargetId);
@@ -478,12 +378,148 @@ export class ModularDragController {
   handleWheel(event: WheelEvent) {
     if (!this.containerEl || this.axis !== 'x') return;
     if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-      const delta = event.deltaMode === 1 ? event.deltaY * 20 : event.deltaY;
+      const delta = event.deltaMode === 1 ? event.deltaY * WHEEL_LINE_DELTA_PX : event.deltaY;
       if (delta !== 0) {
         this.containerEl.scrollLeft += delta;
         event.preventDefault();
       }
     }
+  }
+
+  // --- Layout & scroll sync ---
+
+  updateMeasurements(id: string, next: NodeMeasurements) {
+    const prev = this.measurements[id];
+    if (
+      prev &&
+      prev.width === next.width &&
+      prev.chassisHeight === next.chassisHeight &&
+      prev.platformBottom === next.platformBottom
+    ) {
+      return;
+    }
+    this.measurements[id] = next;
+  }
+
+  syncMobileScroll() {
+    const axis = this.axis;
+    const h = this.containerHeight;
+    // Subscribes the caller's $effect so mobile initial scroll jumps to the bottom once rack height settles.
+    void this.rackHeight;
+
+    if (axis !== 'y') {
+      this.initialMobileSet = false;
+      return;
+    }
+    if (this.containerEl && h > 0 && !this.initialMobileSet) {
+      this.containerEl.scrollTop = this.containerEl.scrollHeight;
+      this.initialMobileSet = true;
+    }
+  }
+
+  // --- Private helpers ---
+
+  private isOutputPatched(sourceId: string, outputIndex: number): boolean {
+    return Object.values(this.activePatches).some(
+      (p) => p.sourceId === sourceId && p.outputIndex === outputIndex
+    );
+  }
+
+  private beginPointerDrag(event: PointerEvent): Vec2 | null {
+    event.stopPropagation();
+    event.preventDefault();
+
+    const world = this.clientToWorld(event);
+    if (!world) return null;
+
+    this.capturePointer(event.pointerId);
+    this.rearBlockedTargets.clear();
+    this.lastWorldPos = world;
+    return world;
+  }
+
+  private updateDragSnap(world: Vec2) {
+    if (!this.activeDrag) return;
+
+    const velocity: Vec2 = {
+      x: this.lastWorldPos ? world.x - this.lastWorldPos.x : 0,
+      y: this.lastWorldPos ? world.y - this.lastWorldPos.y : 0
+    };
+    this.lastWorldPos = world;
+
+    const nodes = this.config.getNodes();
+    let matchedTargetId: string | null = null;
+    let matchedSnap: SnapResult | null = null;
+    let minDistance = Infinity;
+
+    for (const node of this.layoutedNodes) {
+      if (node.id === this.activeDrag.sourceId) continue;
+      if (!canConnect(nodes, this.activePatches, this.activeDrag.sourceId, node.id)) continue;
+
+      const isEngaged = this.activeDrag.hoveredTargetId === node.id;
+      const { snap, rearBlocked } = evaluatePortSnap(world, velocity, node.ports.input, {
+        isEngaged,
+        wasInsertUnlocked: isEngaged && this.activeDrag.insertUnlocked,
+        wasRearBlocked: this.rearBlockedTargets.has(node.id)
+      });
+
+      if (rearBlocked) {
+        this.rearBlockedTargets.add(node.id);
+      } else {
+        this.rearBlockedTargets.delete(node.id);
+      }
+
+      if (snap && snap.dist < minDistance) {
+        minDistance = snap.dist;
+        matchedTargetId = node.id;
+        matchedSnap = snap;
+      }
+    }
+
+    if (matchedTargetId && matchedSnap) {
+      this.activeDrag.to = matchedSnap.to;
+      this.activeDrag.hoveredTargetId = matchedTargetId;
+      this.activeDrag.scrub = matchedSnap.scrub;
+      this.activeDrag.insertUnlocked = matchedSnap.insertUnlocked;
+    } else {
+      this.activeDrag.to = world;
+      this.activeDrag.hoveredTargetId = null;
+      this.activeDrag.scrub = 0;
+      this.activeDrag.insertUnlocked = false;
+    }
+  }
+
+  private updatePan(event: PointerEvent) {
+    if (!this.containerEl) return;
+    if (this.axis === 'x') {
+      this.containerEl.scrollLeft = this.panStart.scrollLeft - (event.clientX - this.panStart.x);
+    } else {
+      this.containerEl.scrollTop = this.panStart.scrollTop - (event.clientY - this.panStart.y);
+    }
+  }
+
+  private startSnapTween(drag: DragState, targetId: string, targetPos: Vec2) {
+    const duration = Math.min(
+      SNAP_MAX_DURATION_MS,
+      Math.max(SNAP_MIN_DURATION_MS, (1 - drag.scrub) * SNAP_MAX_DURATION_MS)
+    );
+    const token = ++this.snapToken;
+    const origin: SnapOrigin = {
+      startScrub: drag.scrub,
+      startTo: { ...drag.to },
+      targetPos: { ...targetPos },
+      sourceId: drag.sourceId,
+      outputIndex: drag.outputIndex,
+      targetId
+    };
+    this.snapOrigin = origin;
+    this.snapTween.set(0, { duration: 0 });
+    this.snapTween.set(1, { duration, easing: cubicOut }).then(() => {
+      if (this.snapToken !== token || this.destroyed) return;
+      this.snapOrigin = null;
+      this.connect(origin.sourceId, origin.outputIndex, origin.targetId);
+      this.clearDragState();
+    });
   }
 
   private clientToWorld(event: PointerEvent): Vec2 | null {
@@ -528,6 +564,7 @@ export class ModularDragController {
     this.snapTween.set(0, { duration: 0 });
   }
 
+  /** Commits an in-flight snap immediately if the user starts another drag before the tween finishes. */
   private finishSnapNow() {
     if (!this.snapOrigin) return;
     const origin = this.snapOrigin;
