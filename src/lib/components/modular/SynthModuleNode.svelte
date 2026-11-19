@@ -1,35 +1,31 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { ModuleNode, HandlePositions } from '$lib/modular/types';
+  import type {
+    LayoutedModuleNode,
+    NodeMeasurements,
+    RackAxis
+  } from '$lib/modular/types';
   import {
-    JACK_LENGTH,
-    MOBILE_HANDLE_OFFSET_X,
     DESKTOP_CARD_MIN_WIDTH,
-    MOBILE_CARD_MIN_WIDTH
+    MOBILE_CARD_MIN_WIDTH,
+    MOBILE_HANDLE_OFFSET_X
   } from '$lib/modular/constants';
   import TsJack from './TsJack.svelte';
-  import TsPlug from './TsPlug.svelte';
 
   let {
     node,
-    isMobile = false,
+    axis = 'x',
     selected = false,
     unlocked = true,
     highlightInput = false,
-    isConnectedAsSource = false,
-    isDraggingFromThis = false,
-    onUpdateHandles,
-    onStartDrag
+    onMeasure
   }: {
-    node: ModuleNode;
-    isMobile?: boolean;
+    node: LayoutedModuleNode;
+    axis?: RackAxis;
     selected?: boolean;
     unlocked?: boolean;
     highlightInput?: boolean;
-    isConnectedAsSource?: boolean;
-    isDraggingFromThis?: boolean;
-    onUpdateHandles?: (id: string, handles: HandlePositions) => void;
-    onStartDrag?: (nodeId: string, event: PointerEvent) => void;
+    onMeasure?: (id: string, measurements: NodeMeasurements) => void;
   } = $props();
 
   let nodeEl = $state<HTMLElement | null>(null);
@@ -38,7 +34,7 @@
   let animState = $state<'idle' | 'opening' | 'closing'>('idle');
   let prevUnlocked = untrack(() => unlocked);
 
-  const hasPlugPokingOut = $derived(unlocked && !isConnectedAsSource && !isDraggingFromThis);
+  const isVertical = $derived(axis === 'y');
 
   $effect(() => {
     const currentUnlocked = unlocked;
@@ -52,64 +48,53 @@
     if (e.target !== e.currentTarget) return;
     if ((animState === 'opening' && unlocked) || (animState === 'closing' && !unlocked)) {
       animState = 'idle';
-      updateHandles();
+      measure();
     }
   }
 
-  function updateHandles() {
+  function measure() {
     if (!nodeEl || !chassisEl) return;
-    const w = nodeEl.offsetWidth;
-    const posX = node.position?.x ?? 0;
-    const posY = node.position?.y ?? 0;
+    const width = nodeEl.offsetWidth;
+    const chassisHeight = chassisEl.offsetHeight;
+    const nodeRect = nodeEl.getBoundingClientRect();
+    const platformRect = platformEl?.getBoundingClientRect();
+    const platformBottom = platformRect
+      ? platformRect.bottom - nodeRect.top
+      : chassisHeight;
 
-    if (isMobile) {
-      const nodeRect = nodeEl.getBoundingClientRect();
-      const platformRect = platformEl?.getBoundingClientRect();
-      const bottomY = platformRect
-        ? platformRect.bottom - nodeRect.top
-        : chassisEl.offsetHeight;
-      onUpdateHandles?.(node.id, {
-        source: { x: posX + MOBILE_HANDLE_OFFSET_X, y: posY },
-        target: { x: posX + MOBILE_HANDLE_OFFSET_X, y: posY + bottomY + JACK_LENGTH }
-      });
-    } else {
-      const chassisCenterY = posY + chassisEl.offsetHeight / 2;
-      onUpdateHandles?.(node.id, {
-        source: { x: posX + w, y: chassisCenterY },
-        target: { x: posX - JACK_LENGTH, y: chassisCenterY }
-      });
-    }
+    onMeasure?.(node.id, { width, chassisHeight, platformBottom });
   }
 
   $effect(() => {
-    // Re-run whenever position or layout mode changes
-    node.position?.x;
-    node.position?.y;
-    isMobile;
+    node.position.x;
+    node.position.y;
+    axis;
 
     untrack(() => {
-      updateHandles();
+      measure();
     });
 
     if (!nodeEl) return;
     const observer = new ResizeObserver(() => {
-      updateHandles();
+      measure();
     });
     observer.observe(nodeEl);
+    if (chassisEl) observer.observe(chassisEl);
+    if (platformEl) observer.observe(platformEl);
     return () => observer.disconnect();
   });
 
   $effect(() => {
     unlocked;
     animState;
-    isMobile;
+    axis;
 
-    untrack(() => updateHandles());
+    untrack(() => measure());
 
     if (animState === 'idle') return;
     let rafId = 0;
     const tick = () => {
-      updateHandles();
+      measure();
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
@@ -117,78 +102,56 @@
   });
 </script>
 
+{#snippet inputJack(style: string, positionClass: string)}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="absolute pointer-events-auto cursor-default z-10 {positionClass}"
+    {style}
+    onpointerdown={(e) => e.stopPropagation()}
+  >
+    <TsJack showHalo={highlightInput} />
+  </div>
+{/snippet}
+
 <div
   bind:this={nodeEl}
   class="relative select-none flex flex-col pointer-events-none"
-  style:width="{isMobile ? MOBILE_CARD_MIN_WIDTH : DESKTOP_CARD_MIN_WIDTH}px"
+  style:width="{isVertical ? MOBILE_CARD_MIN_WIDTH : DESKTOP_CARD_MIN_WIDTH}px"
 >
   <div
     bind:this={chassisEl}
+    data-module-node
     class="pointer-events-auto relative z-30 rounded-3xl border-2 border-border bg-surface text-text-primary shadow-md flex items-center"
-    class:px-12={!isMobile}
-    class:py-7={!isMobile}
-    class:px-8={isMobile}
-    class:py-6={isMobile}
+    class:px-12={!isVertical}
+    class:py-7={!isVertical}
+    class:px-8={isVertical}
+    class:py-6={isVertical}
     class:ring-4={selected}
     class:ring-primary={selected}
   >
-    {#if isMobile}
-      <!-- Output plug on top left (pointing upwards) -->
-      {#if hasPlugPokingOut}
-        <div
-          class="absolute pointer-events-auto cursor-grab hover:brightness-110 active:cursor-grabbing transition-[filter] z-10"
-          style="left: {MOBILE_HANDLE_OFFSET_X - 2}px; top: -2px; transform: translateY(-50%) rotate(-90deg); transform-origin: 0% 50%;"
-          onpointerdown={(e) => onStartDrag?.(node.id, e)}
-          role="button"
-          tabindex="0"
-          aria-label="Drag patch cable from {node.data.title}"
-        >
-          <TsPlug color="var(--color-primary)" />
-        </div>
-      {/if}
-    {:else}
-      <!-- Input connector on left -->
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="absolute left-0 top-1/2 -translate-x-full -translate-y-1/2 pointer-events-auto cursor-default z-10"
-        onpointerdown={(e) => e.stopPropagation()}
-      >
-        <TsJack showHalo={highlightInput} />
-      </div>
-
-      <!-- Output plug on right poking out -->
-      {#if hasPlugPokingOut}
-        <div
-          class="absolute left-full top-1/2 -translate-y-1/2 flex items-center pointer-events-auto cursor-grab hover:brightness-110 active:cursor-grabbing transition-[filter] z-10"
-          onpointerdown={(e) => onStartDrag?.(node.id, e)}
-          role="button"
-          tabindex="0"
-          aria-label="Drag patch cable from {node.data.title}"
-        >
-          <TsPlug color="var(--color-primary)" />
-        </div>
-      {/if}
+    {#if !isVertical}
+      {@render inputJack('', 'left-0 top-1/2 -translate-x-full -translate-y-1/2')}
     {/if}
 
     {#if unlocked}
       <a
-        href={node.data.href}
+        href={node.href}
         class="font-bold hover:underline tracking-tight"
-        class:text-xl={isMobile}
-        class:pl-8={isMobile}
-        class:text-2xl={!isMobile}
+        class:text-xl={isVertical}
+        class:pl-8={isVertical}
+        class:text-2xl={!isVertical}
       >
-        {node.data.title}
+        {node.title}
       </a>
     {:else}
       <span
         aria-disabled="true"
         class="font-bold tracking-tight text-text-secondary cursor-not-allowed opacity-60"
-        class:text-xl={isMobile}
-        class:pl-8={isMobile}
-        class:text-2xl={!isMobile}
+        class:text-xl={isVertical}
+        class:pl-8={isVertical}
+        class:text-2xl={!isVertical}
       >
-        {node.data.title}
+        {node.title}
       </span>
     {/if}
   </div>
@@ -208,6 +171,7 @@
 
     <div
       bind:this={platformEl}
+      data-module-node
       class="stage-2 pointer-events-auto relative z-20 mx-5 rounded-b-xl border-x-2 border-b-2 border-slate-300 dark:border-slate-600 bg-base-200 dark:bg-slate-900 shadow-sm"
       class:stage-open={animState === 'idle' && unlocked}
       class:stage-closed={animState === 'idle' && !unlocked}
@@ -217,7 +181,7 @@
     >
       <div class="px-3.5 py-2.5 min-h-[3.75rem] flex items-center">
         <p class="m-0 text-sm text-text-secondary leading-snug" aria-hidden={!unlocked}>
-          {node.data.description ?? 'TODO'}
+          {node.description ?? 'TODO'}
         </p>
       </div>
 
@@ -229,16 +193,11 @@
         <div class="w-2.5 h-1 bg-slate-400 dark:bg-slate-500"></div>
       </div>
 
-      {#if isMobile}
-        <!-- Input connector on bottom left of telescoping platform (pointing downwards) -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div
-          class="absolute pointer-events-auto cursor-default z-10"
-          style="left: {MOBILE_HANDLE_OFFSET_X - 22}px; bottom: -2px; transform: translate(-100%, 50%) rotate(-90deg); transform-origin: 100% 50%;"
-          onpointerdown={(e) => e.stopPropagation()}
-        >
-          <TsJack showHalo={highlightInput} />
-        </div>
+      {#if isVertical}
+        {@render inputJack(
+          `left: ${MOBILE_HANDLE_OFFSET_X - 22}px; bottom: -2px; transform: translate(-100%, 50%) rotate(-90deg); transform-origin: 100% 50%;`,
+          ''
+        )}
       {/if}
     </div>
   </div>

@@ -1,8 +1,6 @@
 <script lang="ts">
   import ModularRack from '$lib/components/modular/ModularRack.svelte';
-  import { getCurriculumModuleNodes } from '$lib/curriculum/lessons';
-
-  const nodes = getCurriculumModuleNodes();
+  import { CURRICULUM_MODULES } from '$lib/curriculum/lessons';
 </script>
 
 <svelte:head>
@@ -10,5 +8,5 @@
 </svelte:head>
 
 <div class="h-full w-full flex flex-col min-h-0">
-  <ModularRack {nodes} />
+  <ModularRack nodes={CURRICULUM_MODULES} />
 </div>

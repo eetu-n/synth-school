@@ -1,40 +1,53 @@
-export interface XYPosition {
+export interface Vec2 {
   x: number;
   y: number;
 }
 
-export interface ModuleNodeData {
-  title: string;
-  description?: string;
-  href: string;
-  allowedTargets?: string[];
+export type XYPosition = Vec2;
+
+export type RackAxis = 'x' | 'y';
+
+export interface Port {
+  pos: Vec2;
+  dir: Vec2;
+  angleDeg: number;
 }
 
-export interface CableEdgeData {
-  color?: string;
-  slack?: number;
+export interface NodePorts {
+  input: Port;
+  output: Port;
+}
+
+export interface NodeMeasurements {
+  width: number;
+  chassisHeight: number;
+  platformBottom: number;
 }
 
 export interface ModuleNode {
   id: string;
+  title: string;
+  description?: string;
+  href: string;
   phase?: number;
-  position?: XYPosition;
-  data: ModuleNodeData;
+  targets?: string[];
+  outputs?: number;
+  position?: Vec2;
 }
 
-export interface CableEdge {
-  id: string;
-  source: string;
-  target: string;
-  data?: CableEdgeData;
+export interface LayoutedModuleNode extends ModuleNode {
+  position: Vec2;
+  ports: NodePorts;
 }
 
-export interface Connection {
-  source: string;
-  target: string;
-}
+/** Map of settled connections keyed by input node ID (`targetId -> sourceId`). */
+export type PatchMap = Record<string, string>;
 
-export interface HandlePositions {
-  source: XYPosition;
-  target: XYPosition;
+export interface PlugPose {
+  tip: Vec2;
+  boot: Vec2;
+  dir: Vec2;
+  angleDeg: number;
+  insertion: number;
+  lift: number;
 }

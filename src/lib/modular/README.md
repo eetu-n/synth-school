@@ -3,9 +3,11 @@
 Interactive module graph and droopy patch cable system with drag-and-drop patching, spring physics, and responsive layouts.
 
 - `constants.ts`: Hardware geometry (jack/plug dimensions) and rack spacing constants.
-- `types.ts`: Module graph types, node/edge definitions, and handle coordinates.
-- `rackLayout.ts`: Responsive desktop (LTR) and mobile (bottom-up) layout positioning.
-- `rackState.svelte.ts`: Reactive state management rune for panning, dragging, snap targets, and connection validation.
-- `cablePhysics.ts`: Unified port-vector Bézier cable curves, perspective shadows, and 2D spring-damper physics animation.
+- `types.ts`: Domain types for module nodes, oriented ports, patch maps, and plug poses.
+- `patchGraph.ts`: Pure graph validation, output availability, unlocking, and next-target queries.
+- `rackLayout.ts`: Responsive horizontal (`x`) and vertical (`y`) layout positioning and port geometry.
+- `plugInsertion.ts`: Pure port-local snap, rear-blocking hysteresis, and detent insertion math.
+- `cableGeometry.ts`: Unified plug pose, Bézier cable curve calculation, and `dt`-normalized 2D spring animation.
+- `dragController.svelte.ts`: Reactive drag lifecycle, pointer capture, snap tweening, and native scroll sync.
 
 UI components live in `src/lib/components/modular/` (`ModularRack.svelte`, `SynthModuleNode.svelte`, `PatchCable.svelte`, `TsJack.svelte`, `TsPlug.svelte`).
