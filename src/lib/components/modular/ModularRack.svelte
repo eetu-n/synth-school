@@ -5,6 +5,7 @@
   import TsPlug from './TsPlug.svelte';
   import type { ModuleNode, PatchMap } from '$lib/modular/types';
   import { PLUG_LENGTH } from '$lib/modular/constants';
+  import { dirToAngleDeg } from '$lib/modular/cableGeometry';
   import { ModularDragController } from '$lib/modular/dragController.svelte';
 
   let {
@@ -140,6 +141,7 @@
       {#each controller.layoutedNodes as node (node.id)}
         {#if controller.hasAvailableOutput(node)}
           {@const output = node.ports.output}
+          {@const outputAngleDeg = dirToAngleDeg(output.dir)}
           {@const tipX = output.pos.x + output.dir.x * PLUG_LENGTH}
           {@const tipY = output.pos.y + output.dir.y * PLUG_LENGTH}
           <g
@@ -151,13 +153,13 @@
             tabindex="0"
             aria-label="Drag patch cable from {node.title}"
           >
-            <g transform="rotate({output.angleDeg})">
+            <g transform="rotate({outputAngleDeg})">
               <rect x={-PLUG_LENGTH} y="-20" width={PLUG_LENGTH + 6} height="40" fill="transparent" />
             </g>
             <TsPlug
               color="var(--color-primary)"
               insertion={0}
-              angle={output.angleDeg}
+              angle={outputAngleDeg}
               animate={false}
             />
           </g>

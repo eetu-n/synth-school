@@ -4,7 +4,8 @@
   import { onDestroy } from 'svelte';
   import {
     CableSpringAnimation,
-    computeCableVisuals
+    computeCableVisuals,
+    dirToAngleDeg
   } from '$lib/modular/cableGeometry';
   import type { Port, Vec2 } from '$lib/modular/types';
   import TsPlug from './TsPlug.svelte';
@@ -115,6 +116,8 @@
   const coreWidth = $derived(hovered ? 10.5 : 8.5);
   const outlineWidth = $derived(coreWidth + 3.5);
 
+  const sourceAngleDeg = $derived(dirToAngleDeg(sourcePort.dir));
+
   const visuals = $derived(
     computeCableVisuals(sourcePort, targetPos, targetDir, {
       scrub,
@@ -182,7 +185,7 @@
     {/if}
 
     <!-- Output connector on source module (rendered in front of cable) -->
-    <g transform="translate({sourcePort.pos.x}, {sourcePort.pos.y}) rotate({sourcePort.angleDeg})">
+    <g transform="translate({sourcePort.pos.x}, {sourcePort.pos.y}) rotate({sourceAngleDeg})">
       <rect
         x="-7.5"
         y="-11"

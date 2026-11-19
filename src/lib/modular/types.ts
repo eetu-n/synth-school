@@ -3,14 +3,12 @@ export interface Vec2 {
   y: number;
 }
 
-export type XYPosition = Vec2;
-
 export type RackAxis = 'x' | 'y';
 
+/** Connection point on a module edge in world coordinates. */
 export interface Port {
   pos: Vec2;
   dir: Vec2;
-  angleDeg: number;
 }
 
 export interface NodePorts {
@@ -18,6 +16,7 @@ export interface NodePorts {
   output: Port;
 }
 
+/** Measured DOM dimensions of a rendered module card, used to align ports with animations. */
 export interface NodeMeasurements {
   width: number;
   chassisHeight: number;
@@ -40,14 +39,16 @@ export interface LayoutedModuleNode extends ModuleNode {
   ports: NodePorts;
 }
 
-/** Map of settled connections keyed by input node ID (`targetId -> sourceId`). */
 export type PatchMap = Record<string, string>;
 
+/** Resolved world-space geometry of a plug (free, dragging, or seated in a jack). */
 export interface PlugPose {
   tip: Vec2;
   boot: Vec2;
   dir: Vec2;
   angleDeg: number;
+  /**Normalized shaft insertion depth (`0` = outside jack, `1` = fully seated). */
   insertion: number;
+  /** Vertical lift factor (`1` = held/free in air, `0` = seated), used to scale shadow offset. */
   lift: number;
 }

@@ -37,16 +37,14 @@ export function computeNodePorts(
           x: position.x + MOBILE_HANDLE_OFFSET_X,
           y: position.y + bottomOffset + JACK_LENGTH
         },
-        dir: { x: 0, y: 1 },
-        angleDeg: 90
+        dir: { x: 0, y: 1 }
       },
       output: {
         pos: {
           x: position.x + MOBILE_HANDLE_OFFSET_X,
           y: position.y
         },
-        dir: { x: 0, y: -1 },
-        angleDeg: -90
+        dir: { x: 0, y: -1 }
       }
     };
   }
@@ -57,13 +55,11 @@ export function computeNodePorts(
   return {
     input: {
       pos: { x: position.x - JACK_LENGTH, y: centerY },
-      dir: { x: -1, y: 0 },
-      angleDeg: 180
+      dir: { x: -1, y: 0 }
     },
     output: {
       pos: { x: position.x + width, y: centerY },
-      dir: { x: 1, y: 0 },
-      angleDeg: 0
+      dir: { x: 1, y: 0 }
     }
   };
 }

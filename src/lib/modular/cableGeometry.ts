@@ -38,6 +38,10 @@ function formatBezierPath(
   return `M ${(p0.x + startOffset.x).toFixed(1)} ${(p0.y + startOffset.y).toFixed(1)} C ${(cp1.x + midOffset.x).toFixed(1)} ${(cp1.y + midOffset.y).toFixed(1)}, ${(cp2.x + midOffset.x).toFixed(1)} ${(cp2.y + midOffset.y).toFixed(1)}, ${(p3.x + endOffset.x).toFixed(1)} ${(p3.y + endOffset.y).toFixed(1)}`;
 }
 
+export function dirToAngleDeg(dir: Vec2): number {
+  return (Math.atan2(dir.y, dir.x) * 180) / Math.PI;
+}
+
 export function computePlugPose(
   sourcePort: Port,
   targetPos: Vec2,
