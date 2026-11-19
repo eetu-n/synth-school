@@ -28,7 +28,7 @@ export interface ModuleNode {
   title: string;
   description?: string;
   href: string;
-  phase?: number;
+  phase: number;
   targets?: string[];
   outputs?: number;
   position?: Vec2;

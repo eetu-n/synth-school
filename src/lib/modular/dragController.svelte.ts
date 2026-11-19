@@ -11,7 +11,6 @@ import type {
 import { computeRackLayout, type RackLayoutResult } from './rackLayout';
 import {
   canConnect,
-  computeNextTargets,
   computeUnlockedNodes,
   countOutgoingPatches,
   hasAvailableOutput
@@ -58,7 +57,7 @@ export class ModularDragController {
   activePatches: PatchMap;
   effectivePatches: PatchMap;
   unlockedNodeIds: Set<string>;
-  nextTargetNodeIds: Set<string>;
+  connectableNodeIds: Set<string>;
   displayedDrag: DragState | null;
 
   private config: RackControllerConfig;
@@ -151,14 +150,30 @@ export class ModularDragController {
       computeUnlockedNodes(this.config.getNodes(), this.effectivePatches)
     );
 
-    this.nextTargetNodeIds = $derived(
-      computeNextTargets(
-        this.config.getNodes(),
-        this.activePatches,
-        this.unlockedNodeIds,
-        this.activeDrag?.sourceId ?? null
-      )
-    );
+    this.connectableNodeIds = $derived.by(() => {
+      const nodes = this.config.getNodes();
+      const dragSourceId = this.activeDrag?.sourceId ?? null;
+      if (dragSourceId) {
+        return new Set(
+          nodes
+            .filter((n) => canConnect(nodes, this.activePatches, dragSourceId, n.id))
+            .map((n) => n.id)
+        );
+      }
+
+      const availableSources = nodes.filter((node) =>
+        hasAvailableOutput(node, this.activePatches, this.unlockedNodeIds, null)
+      );
+      return new Set(
+        nodes
+          .filter(
+            (n) =>
+              !this.unlockedNodeIds.has(n.id) &&
+              availableSources.some((src) => canConnect(nodes, this.activePatches, src.id, n.id))
+          )
+          .map((n) => n.id)
+      );
+    });
   }
 
   destroy() {
@@ -175,8 +190,8 @@ export class ModularDragController {
     return this.unlockedNodeIds.has(nodeId);
   }
 
-  isNextTarget(nodeId: string): boolean {
-    return this.nextTargetNodeIds.has(nodeId);
+  isConnectable(nodeId: string): boolean {
+    return this.connectableNodeIds.has(nodeId);
   }
 
   hasAvailableOutput(node: ModuleNode): boolean {

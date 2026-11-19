@@ -81,7 +81,7 @@
             {node}
             axis={controller.axis}
             unlocked={controller.isNodeUnlocked(node.id)}
-            highlightInput={controller.isNextTarget(node.id)}
+            connectable={controller.isConnectable(node.id)}
             selected={controller.displayedDrag?.hoveredTargetId === node.id}
             onMeasure={(id, m) => controller.updateMeasurements(id, m)}
           />

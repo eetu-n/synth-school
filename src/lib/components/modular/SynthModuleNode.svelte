@@ -124,14 +124,14 @@
     axis = 'x',
     selected = false,
     unlocked = true,
-    highlightInput = false,
+    connectable = false,
     onMeasure
   }: {
     node: LayoutedModuleNode;
     axis?: RackAxis;
     selected?: boolean;
     unlocked?: boolean;
-    highlightInput?: boolean;
+    connectable?: boolean;
     onMeasure?: (id: string, measurements: NodeMeasurements) => void;
   } = $props();
 
@@ -264,7 +264,7 @@
     {style}
     onpointerdown={(e) => e.stopPropagation()}
   >
-    <TsJack showHalo={highlightInput} />
+    <TsJack showHalo={connectable} />
   </div>
 {/snippet}
 

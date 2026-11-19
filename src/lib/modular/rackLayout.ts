@@ -76,10 +76,9 @@ export function computeRackLayout(
 ): RackLayoutResult {
   const nodesByPhase = new Map<number, ModuleNode[]>();
   for (const node of nodes) {
-    const p = node.phase ?? 1;
-    const list = nodesByPhase.get(p) ?? [];
+    const list = nodesByPhase.get(node.phase) ?? [];
     list.push(node);
-    nodesByPhase.set(p, list);
+    nodesByPhase.set(node.phase, list);
   }
 
   const sortedPhases = Array.from(nodesByPhase.keys()).sort((a, b) => a - b);
@@ -91,9 +90,8 @@ export function computeRackLayout(
     let position = node.position;
 
     if (!position) {
-      const p = node.phase ?? 1;
-      const phaseIndex = sortedPhases.indexOf(p);
-      const siblings = nodesByPhase.get(p) ?? [node];
+      const phaseIndex = sortedPhases.indexOf(node.phase);
+      const siblings = nodesByPhase.get(node.phase) ?? [node];
       const nodeIndex = siblings.indexOf(node);
       const count = siblings.length;
 
