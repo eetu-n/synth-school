@@ -28,10 +28,10 @@
     controller.syncMobileScroll();
   });
 
-  function handlePlugKeydown(sourceId: string, event: KeyboardEvent) {
+  function handlePlugKeydown(sourceId: string, outputIndex: number, event: KeyboardEvent) {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      controller.connectFirstValidTarget(sourceId);
+      controller.connectFirstValidTarget(sourceId, outputIndex);
     }
   }
 </script>
@@ -91,24 +91,25 @@
 
     <!-- Cables & Plugs SVG Layer (z-20, in front of nodes and jacks) -->
     <svg class="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-20">
-      {#each Object.entries(patches) as [targetId, sourceId] (targetId)}
+      {#each Object.entries(patches) as [targetId, patch] (targetId)}
         {@const drag = controller.displayedDrag}
         {@const isReconnecting = drag?.type === 'reconnect' && drag.originalTargetId === targetId}
-        {@const sourceNode = controller.getNode(sourceId)}
+        {@const sourceNode = controller.getNode(patch.sourceId)}
+        {@const sourcePort = sourceNode?.ports.outputs[patch.outputIndex]}
         {@const targetNode = controller.getNode(targetId)}
-        {#if sourceNode && targetNode}
+        {#if sourcePort && targetNode}
           {@const hoveredNode =
             isReconnecting && drag?.hoveredTargetId
               ? controller.getNode(drag.hoveredTargetId)
               : undefined}
           <PatchCable
             {targetId}
-            sourcePort={sourceNode.ports.output}
+            {sourcePort}
             targetPos={isReconnecting && drag ? drag.to : targetNode.ports.input.pos}
             targetDir={isReconnecting
               ? hoveredNode
                 ? hoveredNode.ports.input.dir
-                : { x: -sourceNode.ports.output.dir.x, y: -sourceNode.ports.output.dir.y }
+                : { x: -sourcePort.dir.x, y: -sourcePort.dir.y }
               : targetNode.ports.input.dir}
             dragging={isReconnecting}
             scrub={isReconnecting && drag ? drag.scrub : 1}
@@ -121,16 +122,17 @@
       {#if controller.displayedDrag?.type === 'new'}
         {@const drag = controller.displayedDrag}
         {@const sourceNode = controller.getNode(drag.sourceId)}
-        {#if sourceNode}
+        {@const sourcePort = sourceNode?.ports.outputs[drag.outputIndex]}
+        {#if sourcePort}
           {@const hoveredNode = drag.hoveredTargetId
             ? controller.getNode(drag.hoveredTargetId)
             : undefined}
           <PatchCable
-            sourcePort={sourceNode.ports.output}
+            {sourcePort}
             targetPos={drag.to}
             targetDir={hoveredNode
               ? hoveredNode.ports.input.dir
-              : { x: -sourceNode.ports.output.dir.x, y: -sourceNode.ports.output.dir.y }}
+              : { x: -sourcePort.dir.x, y: -sourcePort.dir.y }}
             dragging={true}
             scrub={drag.scrub}
           />
@@ -138,31 +140,41 @@
       {/if}
 
       {#each controller.layoutedNodes as node (node.id)}
-        {#if controller.hasAvailableOutput(node)}
-          {@const output = node.ports.output}
-          {@const outputAngleDeg = dirToAngleDeg(output.dir)}
-          {@const tipX = output.pos.x + output.dir.x * PLUG_LENGTH}
-          {@const tipY = output.pos.y + output.dir.y * PLUG_LENGTH}
-          <g
-            transform="translate({tipX}, {tipY})"
-            class="pointer-events-auto touch-none cursor-grab hover:brightness-110 active:cursor-grabbing transition-[filter]"
-            onpointerdown={(e) => controller.startNewDrag(node.id, e)}
-            onkeydown={(e) => handlePlugKeydown(node.id, e)}
-            role="button"
-            tabindex="0"
-            aria-label="Drag patch cable from {node.title}"
-          >
-            <g transform="rotate({outputAngleDeg})">
-              <rect x={-PLUG_LENGTH} y="-20" width={PLUG_LENGTH + 6} height="40" fill="transparent" />
+        {@const hitHalf = node.ports.outputs.length > 1 ? 16 : 20}
+        {#each node.ports.outputs as output, outputIndex (outputIndex)}
+          {#if controller.isOutputAvailable(node.id, outputIndex)}
+            {@const outputAngleDeg = dirToAngleDeg(output.dir)}
+            {@const tipX = output.pos.x + output.dir.x * PLUG_LENGTH}
+            {@const tipY = output.pos.y + output.dir.y * PLUG_LENGTH}
+            <g
+              transform="translate({tipX}, {tipY})"
+              class="pointer-events-auto touch-none cursor-grab hover:brightness-110 active:cursor-grabbing transition-[filter]"
+              onpointerdown={(e) => controller.startNewDrag(node.id, outputIndex, e)}
+              onkeydown={(e) => handlePlugKeydown(node.id, outputIndex, e)}
+              role="button"
+              tabindex="0"
+              aria-label={node.ports.outputs.length > 1
+                ? `Drag patch cable ${outputIndex + 1} from ${node.title}`
+                : `Drag patch cable from ${node.title}`}
+            >
+              <g transform="rotate({outputAngleDeg})">
+                <rect
+                  x={-PLUG_LENGTH}
+                  y={-hitHalf}
+                  width={PLUG_LENGTH + 6}
+                  height={hitHalf * 2}
+                  fill="transparent"
+                />
+              </g>
+              <TsPlug
+                color="var(--color-primary)"
+                insertion={0}
+                angle={outputAngleDeg}
+                animate={false}
+              />
             </g>
-            <TsPlug
-              color="var(--color-primary)"
-              insertion={0}
-              angle={outputAngleDeg}
-              animate={false}
-            />
-          </g>
-        {/if}
+          {/if}
+        {/each}
       {/each}
     </svg>
   </div>

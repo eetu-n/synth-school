@@ -3,7 +3,7 @@
 Interactive module graph and droopy patch cable system with drag-and-drop patching, spring physics, and responsive layouts.
 
 - `types.ts`: Domain types for module nodes, oriented ports, patch maps, and plug poses.
-- `patchGraph.ts`: Pure graph validation, output availability, and unlocking queries.
+- `patchGraph.ts`: Pure graph connection validation and unlocking queries.
 - `rackLayout.ts`: Responsive horizontal (`x`) and vertical (`y`) layout positioning and port geometry.
 - `plugInsertion.ts`: Pure port-local snap, rear-blocking hysteresis, and detent insertion math.
 - `cableGeometry.ts`: Unified plug pose, Bézier cable curve calculation, and `dt`-normalized 2D spring animation.

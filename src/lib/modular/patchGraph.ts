@@ -28,8 +28,8 @@ export function computeUnlockedNodes(nodes: ModuleNode[], effectivePatches: Patc
   const patchEntries = Object.entries(effectivePatches);
   while (queue.length > 0) {
     const currentId = queue.shift()!;
-    for (const [targetId, sourceId] of patchEntries) {
-      if (sourceId === currentId && !unlocked.has(targetId)) {
+    for (const [targetId, patch] of patchEntries) {
+      if (patch.sourceId === currentId && !unlocked.has(targetId)) {
         unlocked.add(targetId);
         queue.push(targetId);
       }
@@ -37,25 +37,4 @@ export function computeUnlockedNodes(nodes: ModuleNode[], effectivePatches: Patc
   }
 
   return unlocked;
-}
-
-export function countOutgoingPatches(activePatches: PatchMap, sourceId: string): number {
-  let count = 0;
-  for (const source of Object.values(activePatches)) {
-    if (source === sourceId) count++;
-  }
-  return count;
-}
-
-export function hasAvailableOutput(
-  node: ModuleNode,
-  activePatches: PatchMap,
-  unlockedIds: Set<string>,
-  activeDragSourceId: string | null
-): boolean {
-  if (!unlockedIds.has(node.id)) return false;
-  const maxOutputs = node.targets?.length ?? 0;
-  const usedOutputs =
-    countOutgoingPatches(activePatches, node.id) + (activeDragSourceId === node.id ? 1 : 0);
-  return usedOutputs < maxOutputs;
 }

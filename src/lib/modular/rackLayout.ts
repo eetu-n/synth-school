@@ -9,12 +9,14 @@ import type {
 import { JACK_LENGTH } from '$lib/components/modular/TsJack.svelte';
 import {
   DESKTOP_CARD_MIN_WIDTH,
+  MOBILE_CARD_MIN_WIDTH,
   MOBILE_HANDLE_OFFSET_X
 } from '$lib/components/modular/SynthModuleNode.svelte';
 
 const DESKTOP_PHASE_SPACING = 700;
 const DESKTOP_SIBLING_SPACING = 275;
 const DESKTOP_START_X = 125;
+const DESKTOP_OUTPUT_SPACING = 36;
 
 const MOBILE_PHASE_SPACING = 500;
 const MOBILE_SIBLING_SPACING = 280;
@@ -30,10 +32,22 @@ export interface RackLayoutResult {
 export function computeNodePorts(
   position: Vec2,
   axis: RackAxis,
+  outputCount: number,
   measured?: NodeMeasurements
 ): NodePorts {
   if (axis === 'y') {
     const bottomOffset = measured ? measured.platformBottom : CARD_CENTER_Y_OFFSET * 2;
+    const width = measured?.width ?? MOBILE_CARD_MIN_WIDTH;
+    const startX = position.x + MOBILE_HANDLE_OFFSET_X;
+    const endX = position.x + width - MOBILE_HANDLE_OFFSET_X;
+    const outputs = Array.from({ length: outputCount }, (_, i) => ({
+      pos: {
+        x: outputCount === 1 ? startX : startX + ((endX - startX) * i) / (outputCount - 1),
+        y: position.y
+      },
+      dir: { x: 0, y: -1 }
+    }));
+
     return {
       input: {
         pos: {
@@ -42,28 +56,31 @@ export function computeNodePorts(
         },
         dir: { x: 0, y: 1 }
       },
-      output: {
-        pos: {
-          x: position.x + MOBILE_HANDLE_OFFSET_X,
-          y: position.y
-        },
-        dir: { x: 0, y: -1 }
-      }
+      outputs
     };
   }
 
   const width = measured?.width ?? DESKTOP_CARD_MIN_WIDTH;
-  const centerY = position.y + (measured ? measured.chassisHeight / 2 : CARD_CENTER_Y_OFFSET);
+  const chassisHeight = measured?.chassisHeight ?? CARD_CENTER_Y_OFFSET * 2;
+  const centerY = position.y + chassisHeight / 2;
+  const spacing =
+    outputCount > 1
+      ? Math.min(DESKTOP_OUTPUT_SPACING, Math.max(24, (chassisHeight - 28) / (outputCount - 1)))
+      : 0;
+  const outputs = Array.from({ length: outputCount }, (_, i) => ({
+    pos: {
+      x: position.x + width,
+      y: centerY + (i - (outputCount - 1) / 2) * spacing
+    },
+    dir: { x: 1, y: 0 }
+  }));
 
   return {
     input: {
       pos: { x: position.x - JACK_LENGTH, y: centerY },
       dir: { x: -1, y: 0 }
     },
-    output: {
-      pos: { x: position.x + width, y: centerY },
-      dir: { x: 1, y: 0 }
-    }
+    outputs
   };
 }
 
@@ -114,7 +131,7 @@ export function computeRackLayout(
     return {
       ...node,
       position,
-      ports: computeNodePorts(position, axis, measurements?.[node.id])
+      ports: computeNodePorts(position, axis, node.targets?.length ?? 0, measurements?.[node.id])
     };
   });
 

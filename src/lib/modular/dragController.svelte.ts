@@ -11,15 +11,14 @@ import type {
 import { computeRackLayout, type RackLayoutResult } from './rackLayout';
 import {
   canConnect,
-  computeUnlockedNodes,
-  countOutgoingPatches,
-  hasAvailableOutput
+  computeUnlockedNodes
 } from './patchGraph';
 import { evaluatePortSnap, type SnapResult } from './plugInsertion';
 
 export interface DragState {
   type: 'new' | 'reconnect';
   sourceId: string;
+  outputIndex: number;
   originalTargetId?: string;
   to: Vec2;
   hoveredTargetId: string | null;
@@ -32,6 +31,7 @@ interface SnapOrigin {
   startTo: Vec2;
   targetPos: Vec2;
   sourceId: string;
+  outputIndex: number;
   targetId: string;
 }
 
@@ -141,7 +141,10 @@ export class ModularDragController {
         drag.hoveredTargetId === drag.originalTargetId &&
         drag.scrub > 0.5
       ) {
-        return { ...this.activePatches, [drag.originalTargetId]: drag.sourceId };
+        return {
+          ...this.activePatches,
+          [drag.originalTargetId]: { sourceId: drag.sourceId, outputIndex: drag.outputIndex }
+        };
       }
       return this.activePatches;
     });
@@ -161,15 +164,16 @@ export class ModularDragController {
         );
       }
 
-      const availableSources = nodes.filter((node) =>
-        hasAvailableOutput(node, this.activePatches, this.unlockedNodeIds, null)
-      );
       return new Set(
         nodes
           .filter(
             (n) =>
               !this.unlockedNodeIds.has(n.id) &&
-              availableSources.some((src) => canConnect(nodes, this.activePatches, src.id, n.id))
+              nodes.some(
+                (src) =>
+                  this.unlockedNodeIds.has(src.id) &&
+                  canConnect(nodes, this.activePatches, src.id, n.id)
+              )
           )
           .map((n) => n.id)
       );
@@ -194,12 +198,15 @@ export class ModularDragController {
     return this.connectableNodeIds.has(nodeId);
   }
 
-  hasAvailableOutput(node: ModuleNode): boolean {
-    return hasAvailableOutput(
-      node,
-      this.activePatches,
-      this.unlockedNodeIds,
-      this.activeDrag?.sourceId ?? null
+  isOutputAvailable(sourceId: string, outputIndex: number): boolean {
+    if (!this.unlockedNodeIds.has(sourceId)) return false;
+    const node = this.nodeMap.get(sourceId);
+    if (!node || outputIndex < 0 || outputIndex >= node.ports.outputs.length) return false;
+    if (this.activeDrag?.sourceId === sourceId && this.activeDrag.outputIndex === outputIndex) {
+      return false;
+    }
+    return !Object.values(this.activePatches).some(
+      (p) => p.sourceId === sourceId && p.outputIndex === outputIndex
     );
   }
 
@@ -231,16 +238,26 @@ export class ModularDragController {
     }
   }
 
-  connect(sourceId: string, targetId: string): boolean {
+  connect(sourceId: string, outputIndex: number, targetId: string): boolean {
     const nodes = this.config.getNodes();
     if (!canConnect(nodes, this.activePatches, sourceId, targetId)) return false;
 
     const sourceNode = nodes.find((n) => n.id === sourceId);
-    if (!sourceNode) return false;
-    const maxOutputs = sourceNode.targets?.length ?? 0;
-    if (countOutgoingPatches(this.activePatches, sourceId) >= maxOutputs) return false;
+    if (!sourceNode || outputIndex < 0 || outputIndex >= (sourceNode.targets?.length ?? 0)) {
+      return false;
+    }
+    if (
+      Object.values(this.activePatches).some(
+        (p) => p.sourceId === sourceId && p.outputIndex === outputIndex
+      )
+    ) {
+      return false;
+    }
 
-    this.config.onPatchesChange({ ...this.activePatches, [targetId]: sourceId });
+    this.config.onPatchesChange({
+      ...this.activePatches,
+      [targetId]: { sourceId, outputIndex }
+    });
     return true;
   }
 
@@ -252,20 +269,25 @@ export class ModularDragController {
     this.config.onPatchesChange(next);
   }
 
-  connectFirstValidTarget(sourceId: string): boolean {
+  connectFirstValidTarget(sourceId: string, outputIndex: number): boolean {
+    if (!this.isOutputAvailable(sourceId, outputIndex)) return false;
     const nodes = this.config.getNodes();
+    const sourceNode = nodes.find((n) => n.id === sourceId);
+    const preferredTargetId = sourceNode?.targets?.[outputIndex];
+    if (preferredTargetId && canConnect(nodes, this.activePatches, sourceId, preferredTargetId)) {
+      return this.connect(sourceId, outputIndex, preferredTargetId);
+    }
     for (const node of nodes) {
       if (canConnect(nodes, this.activePatches, sourceId, node.id)) {
-        return this.connect(sourceId, node.id);
+        return this.connect(sourceId, outputIndex, node.id);
       }
     }
     return false;
   }
 
-  startNewDrag(sourceId: string, event: PointerEvent) {
+  startNewDrag(sourceId: string, outputIndex: number, event: PointerEvent) {
     this.finishSnapNow();
-    const sourceNode = this.nodeMap.get(sourceId);
-    if (!sourceNode || !this.hasAvailableOutput(sourceNode)) return;
+    if (!this.isOutputAvailable(sourceId, outputIndex)) return;
 
     event.stopPropagation();
     event.preventDefault();
@@ -280,6 +302,7 @@ export class ModularDragController {
     this.activeDrag = {
       type: 'new',
       sourceId,
+      outputIndex,
       to,
       hoveredTargetId: null,
       scrub: 0,
@@ -289,9 +312,9 @@ export class ModularDragController {
 
   startReconnect(targetId: string, event: PointerEvent) {
     this.finishSnapNow();
-    const sourceId = this.config.getPatches()[targetId];
+    const patch = this.config.getPatches()[targetId];
     const targetNode = this.nodeMap.get(targetId);
-    if (!sourceId || !targetNode) return;
+    if (!patch || !targetNode) return;
 
     event.stopPropagation();
     event.preventDefault();
@@ -311,7 +334,8 @@ export class ModularDragController {
 
     this.activeDrag = {
       type: 'reconnect',
-      sourceId,
+      sourceId: patch.sourceId,
+      outputIndex: patch.outputIndex,
       originalTargetId: targetId,
       to: snap ? snap.to : world,
       hoveredTargetId: snap ? targetId : null,
@@ -421,7 +445,7 @@ export class ModularDragController {
     if (targetId && targetNode) {
       const targetPos = targetNode.ports.input.pos;
       if (drag.scrub >= 0.98) {
-        this.connect(drag.sourceId, targetId);
+        this.connect(drag.sourceId, drag.outputIndex, targetId);
         this.clearDragState();
       } else {
         const duration = Math.min(180, Math.max(90, (1 - drag.scrub) * 180));
@@ -431,6 +455,7 @@ export class ModularDragController {
           startTo: { ...drag.to },
           targetPos: { ...targetPos },
           sourceId: drag.sourceId,
+          outputIndex: drag.outputIndex,
           targetId
         };
         this.snapOrigin = origin;
@@ -438,7 +463,7 @@ export class ModularDragController {
         this.snapTween.set(1, { duration, easing: cubicOut }).then(() => {
           if (this.snapToken !== token || this.destroyed) return;
           this.snapOrigin = null;
-          this.connect(origin.sourceId, origin.targetId);
+          this.connect(origin.sourceId, origin.outputIndex, origin.targetId);
           this.clearDragState();
         });
       }
@@ -507,7 +532,7 @@ export class ModularDragController {
     if (!this.snapOrigin) return;
     const origin = this.snapOrigin;
     this.cancelSnap();
-    this.connect(origin.sourceId, origin.targetId);
+    this.connect(origin.sourceId, origin.outputIndex, origin.targetId);
     this.clearDragState();
   }
 }

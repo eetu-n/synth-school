@@ -38,7 +38,12 @@ export interface LayoutedModuleNode extends ModuleNode {
   ports: NodePorts;
 }
 
-export type PatchMap = Record<string, string>;
+export interface PatchSource {
+  sourceId: string;
+  outputIndex: number;
+}
+
+export type PatchMap = Record<string, PatchSource>;
 
 /** Resolved world-space geometry of a plug (free, dragging, or seated in a jack). */
 export interface PlugPose {
