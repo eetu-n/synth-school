@@ -1,10 +1,16 @@
 import tsdoc from 'eslint-plugin-tsdoc';
 import jsdoc from 'eslint-plugin-jsdoc';
+import tsParser from '@typescript-eslint/parser';
 
 export default [
   {
+    ignores: ['.svelte-kit/', 'build/']
+  },
+  {
     files: ['src/**/*.ts'],
-    ignores: [],
+    languageOptions: {
+      parser: tsParser
+    },
     plugins: {
       tsdoc,
       jsdoc
