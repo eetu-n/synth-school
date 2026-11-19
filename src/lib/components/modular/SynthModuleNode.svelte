@@ -1,16 +1,123 @@
+<script module lang="ts">
+  export const DESKTOP_CARD_MIN_WIDTH = 325;
+  export const MOBILE_CARD_MIN_WIDTH = 260;
+  export const MOBILE_HANDLE_OFFSET_X = 48;
+</script>
+
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import type {
     LayoutedModuleNode,
     NodeMeasurements,
     RackAxis
   } from '$lib/modular/types';
-  import {
-    DESKTOP_CARD_MIN_WIDTH,
-    MOBILE_CARD_MIN_WIDTH,
-    MOBILE_HANDLE_OFFSET_X
-  } from '$lib/modular/constants';
   import TsJack from './TsJack.svelte';
+
+  const OPEN_UNLATCH_MS = 300;
+  const OPEN_PAUSE_MS = 200;
+  const OPEN_STAGE1_SLIDE_MS = 300;
+  const OPEN_STAGE2_SLIDE_MS = 500;
+  const OPEN_RECOIL_MS = 150;
+
+  const CLOSE_STAGE1_DELAY_MS = 65;
+  const CLOSE_SLIDE_MS = 320;
+  const CLOSE_PAUSE_MS = 42;
+  const CLOSE_SNAP_MS = 58;
+
+  const OPEN_PAUSE_END_MS = OPEN_UNLATCH_MS + OPEN_PAUSE_MS;
+  const OPEN_TOTAL_MS = Math.max(
+    1,
+    OPEN_PAUSE_END_MS + Math.max(OPEN_STAGE1_SLIDE_MS, OPEN_STAGE2_SLIDE_MS) + OPEN_RECOIL_MS
+  );
+  const CLOSE_TOTAL_MS = Math.max(1, CLOSE_SLIDE_MS + CLOSE_PAUSE_MS + CLOSE_SNAP_MS);
+
+  function buildOpenKeyframes(
+    closedY: string,
+    unlatchY: string,
+    slideMs: number,
+    recoilOffsetPx: number
+  ): Keyframe[] {
+    const frames: Keyframe[] = [
+      {
+        transform: `translateY(${closedY})`,
+        offset: 0,
+        easing: OPEN_UNLATCH_MS > 0 ? 'cubic-bezier(0.2, 0.9, 0.3, 1)' : 'linear'
+      }
+    ];
+
+    if (OPEN_UNLATCH_MS > 0) {
+      frames.push({
+        transform: `translateY(${unlatchY})`,
+        offset: OPEN_UNLATCH_MS / OPEN_TOTAL_MS,
+        easing: 'linear'
+      });
+    }
+
+    if (OPEN_PAUSE_MS > 0) {
+      frames.push({
+        transform: `translateY(${unlatchY})`,
+        offset: OPEN_PAUSE_END_MS / OPEN_TOTAL_MS,
+        easing: 'linear'
+      });
+    }
+
+    const slideEndMs = OPEN_PAUSE_END_MS + slideMs;
+    const recoilEndMs = slideEndMs + OPEN_RECOIL_MS;
+
+    frames.push({
+      transform: 'translateY(0)',
+      offset: slideEndMs / OPEN_TOTAL_MS,
+      easing: OPEN_RECOIL_MS > 0 ? 'ease-out' : 'linear'
+    });
+
+    if (OPEN_RECOIL_MS > 0) {
+      frames.push({
+        transform: `translateY(${recoilOffsetPx}px)`,
+        offset: (slideEndMs + OPEN_RECOIL_MS / 2) / OPEN_TOTAL_MS,
+        easing: 'ease-in'
+      });
+      frames.push({
+        transform: 'translateY(0)',
+        offset: recoilEndMs / OPEN_TOTAL_MS
+      });
+    }
+
+    if (recoilEndMs < OPEN_TOTAL_MS) {
+      frames.push({ transform: 'translateY(0)', offset: 1 });
+    }
+
+    return frames;
+  }
+
+  function buildCloseKeyframes(closedY: string, pauseY: string, delayMs: number): Keyframe[] {
+    const clampedDelay = Math.min(delayMs, CLOSE_SLIDE_MS);
+    const frames: Keyframe[] = [{ transform: 'translateY(0)', offset: 0, easing: 'linear' }];
+
+    if (clampedDelay > 0 && clampedDelay < CLOSE_SLIDE_MS) {
+      frames.push({
+        transform: 'translateY(0)',
+        offset: clampedDelay / CLOSE_TOTAL_MS,
+        easing: 'linear'
+      });
+    }
+
+    frames.push({
+      transform: `translateY(${pauseY})`,
+      offset: CLOSE_SLIDE_MS / CLOSE_TOTAL_MS,
+      easing: 'linear'
+    });
+
+    if (CLOSE_PAUSE_MS > 0) {
+      frames.push({
+        transform: `translateY(${pauseY})`,
+        offset: (CLOSE_SLIDE_MS + CLOSE_PAUSE_MS) / CLOSE_TOTAL_MS,
+        easing: 'cubic-bezier(0.4, 0, 1, 1)'
+      });
+    }
+
+    frames.push({ transform: `translateY(${closedY})`, offset: 1 });
+    return frames;
+  }
 
   let {
     node,
@@ -30,27 +137,75 @@
 
   let nodeEl = $state<HTMLElement | null>(null);
   let chassisEl = $state<HTMLElement | null>(null);
+  let stage1El = $state<HTMLElement | null>(null);
   let platformEl = $state<HTMLElement | null>(null);
   let animState = $state<'idle' | 'opening' | 'closing'>('idle');
   let prevUnlocked = untrack(() => unlocked);
+  let activeAnimations: Animation[] = [];
+  let animRunId = 0;
 
   const isVertical = $derived(axis === 'y');
+
+  function cancelActiveAnimations() {
+    for (const anim of activeAnimations) {
+      anim.cancel();
+    }
+    activeAnimations = [];
+  }
+
+  function runPlatformAnimation(opening: boolean) {
+    cancelActiveAnimations();
+
+    if (
+      !stage1El ||
+      !platformEl ||
+      typeof stage1El.animate !== 'function' ||
+      typeof platformEl.animate !== 'function'
+    ) {
+      animState = 'idle';
+      measure();
+      return;
+    }
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = reducedMotion ? 2 : opening ? OPEN_TOTAL_MS : CLOSE_TOTAL_MS;
+
+    const stage1Frames = opening
+      ? buildOpenKeyframes('calc(-100% + 7px)', 'calc(-100% + 16px)', OPEN_STAGE1_SLIDE_MS, -1.5)
+      : buildCloseKeyframes('calc(-100% + 7px)', 'calc(-100% + 15px)', CLOSE_STAGE1_DELAY_MS);
+    const stage2Frames = opening
+      ? buildOpenKeyframes('calc(-100% + 13px)', 'calc(-100% + 22px)', OPEN_STAGE2_SLIDE_MS, 2)
+      : buildCloseKeyframes('calc(-100% + 13px)', 'calc(-100% + 21px)', 0);
+
+    const runId = ++animRunId;
+    animState = opening ? 'opening' : 'closing';
+
+    const stage1Anim = stage1El.animate(stage1Frames, { duration, fill: 'forwards' });
+    const stage2Anim = platformEl.animate(stage2Frames, { duration, fill: 'forwards' });
+    activeAnimations = [stage1Anim, stage2Anim];
+
+    stage2Anim.onfinish = () => {
+      if (runId !== animRunId) return;
+      animState = 'idle';
+      cancelActiveAnimations();
+      measure();
+    };
+  }
 
   $effect(() => {
     const currentUnlocked = unlocked;
     if (currentUnlocked !== prevUnlocked) {
-      animState = currentUnlocked ? 'opening' : 'closing';
       prevUnlocked = currentUnlocked;
+      untrack(() => runPlatformAnimation(currentUnlocked));
     }
   });
 
-  function handlePlatformAnimationEnd(e: AnimationEvent) {
-    if (e.target !== e.currentTarget) return;
-    if ((animState === 'opening' && unlocked) || (animState === 'closing' && !unlocked)) {
-      animState = 'idle';
-      measure();
-    }
-  }
+  onDestroy(() => {
+    animRunId++;
+    cancelActiveAnimations();
+  });
 
   function measure() {
     if (!nodeEl || !chassisEl) return;
@@ -161,11 +316,10 @@
     style="clip-path: inset(0 -80px -100px -80px);"
   >
     <div
+      bind:this={stage1El}
       class="stage-1 absolute top-3 left-3 right-3 h-12 z-10 rounded-b-xl border-x-2 border-b-2 border-slate-300 dark:border-slate-600 bg-base-300 dark:bg-slate-800"
-      class:stage-open={animState === 'idle' && unlocked}
-      class:stage-closed={animState === 'idle' && !unlocked}
-      class:stage-opening={animState === 'opening'}
-      class:stage-closing={animState === 'closing'}
+      class:stage-open={unlocked}
+      class:stage-closed={!unlocked}
       aria-hidden="true"
     ></div>
 
@@ -173,11 +327,8 @@
       bind:this={platformEl}
       data-module-node
       class="stage-2 pointer-events-auto relative z-20 mx-5 rounded-b-xl border-x-2 border-b-2 border-slate-300 dark:border-slate-600 bg-base-200 dark:bg-slate-900 shadow-sm"
-      class:stage-open={animState === 'idle' && unlocked}
-      class:stage-closed={animState === 'idle' && !unlocked}
-      class:stage-opening={animState === 'opening'}
-      class:stage-closing={animState === 'closing'}
-      onanimationend={handlePlatformAnimationEnd}
+      class:stage-open={unlocked}
+      class:stage-closed={!unlocked}
     >
       <div class="px-3.5 py-2.5 min-h-[3.75rem] flex items-center">
         <p class="m-0 text-sm text-text-secondary leading-snug" aria-hidden={!unlocked}>
@@ -223,120 +374,5 @@
 
   .stage-2.stage-open {
     transform: translateY(0);
-  }
-
-  .stage-1.stage-opening {
-    animation: stage1-open 580ms forwards;
-  }
-
-  .stage-2.stage-opening {
-    animation: stage2-open 580ms forwards;
-  }
-
-  .stage-1.stage-closing {
-    animation: stage1-close 420ms forwards;
-  }
-
-  .stage-2.stage-closing {
-    animation: stage2-close 420ms forwards;
-  }
-
-  @keyframes stage1-open {
-    0% {
-      transform: translateY(calc(-100% + 7px));
-      animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
-    }
-    14% {
-      transform: translateY(calc(-100% + 16px));
-      animation-timing-function: linear;
-    }
-    26% {
-      transform: translateY(calc(-100% + 16px));
-      animation-timing-function: linear;
-    }
-    70% {
-      transform: translateY(0);
-      animation-timing-function: ease-out;
-    }
-    76% {
-      transform: translateY(-1.5px);
-      animation-timing-function: ease-in;
-    }
-    82%,
-    100% {
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes stage2-open {
-    0% {
-      transform: translateY(calc(-100% + 13px));
-      animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
-    }
-    14% {
-      transform: translateY(calc(-100% + 22px));
-      animation-timing-function: linear;
-    }
-    26% {
-      transform: translateY(calc(-100% + 22px));
-      animation-timing-function: linear;
-    }
-    90% {
-      transform: translateY(0);
-      animation-timing-function: ease-out;
-    }
-    95% {
-      transform: translateY(2px);
-      animation-timing-function: ease-in;
-    }
-    100% {
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes stage1-close {
-    0%,
-    15% {
-      transform: translateY(0);
-      animation-timing-function: linear;
-    }
-    76% {
-      transform: translateY(calc(-100% + 15px));
-      animation-timing-function: linear;
-    }
-    86% {
-      transform: translateY(calc(-100% + 15px));
-      animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
-    }
-    100% {
-      transform: translateY(calc(-100% + 7px));
-    }
-  }
-
-  @keyframes stage2-close {
-    0% {
-      transform: translateY(0);
-      animation-timing-function: linear;
-    }
-    76% {
-      transform: translateY(calc(-100% + 21px));
-      animation-timing-function: linear;
-    }
-    86% {
-      transform: translateY(calc(-100% + 21px));
-      animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
-    }
-    100% {
-      transform: translateY(calc(-100% + 13px));
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .stage-1.stage-opening,
-    .stage-2.stage-opening,
-    .stage-1.stage-closing,
-    .stage-2.stage-closing {
-      animation-duration: 0.01ms;
-    }
   }
 </style>
