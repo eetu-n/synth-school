@@ -237,7 +237,7 @@ export class ModularDragController {
 
     const sourceNode = nodes.find((n) => n.id === sourceId);
     if (!sourceNode) return false;
-    const maxOutputs = sourceNode.outputs ?? 1;
+    const maxOutputs = sourceNode.targets?.length ?? 0;
     if (countOutgoingPatches(this.activePatches, sourceId) >= maxOutputs) return false;
 
     this.config.onPatchesChange({ ...this.activePatches, [targetId]: sourceId });

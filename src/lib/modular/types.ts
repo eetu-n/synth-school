@@ -13,7 +13,7 @@ export interface Port {
 
 export interface NodePorts {
   input: Port;
-  output: Port;
+  outputs: Port[];
 }
 
 /** Measured DOM dimensions of a rendered module card, used to align ports with animations. */
@@ -30,7 +30,6 @@ export interface ModuleNode {
   href: string;
   phase: number;
   targets?: string[];
-  outputs?: number;
   position?: Vec2;
 }
 

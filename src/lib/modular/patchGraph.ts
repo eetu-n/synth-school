@@ -54,7 +54,7 @@ export function hasAvailableOutput(
   activeDragSourceId: string | null
 ): boolean {
   if (!unlockedIds.has(node.id)) return false;
-  const maxOutputs = node.outputs ?? 1;
+  const maxOutputs = node.targets?.length ?? 0;
   const usedOutputs =
     countOutgoingPatches(activePatches, node.id) + (activeDragSourceId === node.id ? 1 : 0);
   return usedOutputs < maxOutputs;
