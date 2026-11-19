@@ -15,6 +15,7 @@ export const CURRICULUM_MODULES: ModuleNode[] = [
     title: 'Filters',
     description: 'Learn how to affect the sound created from an oscillator',
     href: '/lessons/filters/1-intro',
+    outputs: 2,
     targets: ['envelopes', 'lfos']
   },
   {
