@@ -1,8 +1,11 @@
 <svelte:options namespace="svg" />
 
-<script lang="ts">
-  import { PLUG_SHAFT_LENGTH } from '$lib/modular/constants';
+<script module lang="ts">
+  export const PLUG_LENGTH = 94;
+  export const PLUG_SHAFT_LENGTH = 40;
+</script>
 
+<script lang="ts">
   let {
     color = 'var(--color-primary)',
     insertion = 0,

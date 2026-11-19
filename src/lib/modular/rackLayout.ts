@@ -6,17 +6,20 @@ import type {
   RackAxis,
   Vec2
 } from './types';
+import { JACK_LENGTH } from '$lib/components/modular/TsJack.svelte';
 import {
-  DESKTOP_START_X,
-  DESKTOP_PHASE_SPACING,
-  DESKTOP_SIBLING_SPACING,
-  MOBILE_PHASE_SPACING,
-  MOBILE_SIBLING_SPACING,
-  CARD_CENTER_Y_OFFSET,
-  MOBILE_HANDLE_OFFSET_X,
   DESKTOP_CARD_MIN_WIDTH,
-  JACK_LENGTH
-} from './constants';
+  MOBILE_HANDLE_OFFSET_X
+} from '$lib/components/modular/SynthModuleNode.svelte';
+
+const DESKTOP_PHASE_SPACING = 700;
+const DESKTOP_SIBLING_SPACING = 275;
+const DESKTOP_START_X = 125;
+
+const MOBILE_PHASE_SPACING = 500;
+const MOBILE_SIBLING_SPACING = 280;
+
+const CARD_CENTER_Y_OFFSET = 50;
 
 export interface RackLayoutResult {
   layoutedNodes: LayoutedModuleNode[];

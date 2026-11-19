@@ -1,9 +1,6 @@
 import type { Port, Vec2 } from './types';
-import {
-  CONNECTION_SNAP_RADIUS,
-  JACK_LENGTH,
-  PLUG_SHAFT_LENGTH
-} from './constants';
+import { JACK_LENGTH } from '$lib/components/modular/TsJack.svelte';
+import { PLUG_SHAFT_LENGTH } from '$lib/components/modular/TsPlug.svelte';
 
 export interface SnapResult {
   dist: number;
@@ -23,6 +20,7 @@ export interface PortSnapEvaluation {
   rearBlocked: boolean;
 }
 
+const CONNECTION_SNAP_RADIUS = 45;
 const ALIGN_HOLD_RADIUS = 14;
 
 export function applyJackDetent(u: number): number {

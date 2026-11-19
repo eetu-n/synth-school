@@ -2,9 +2,8 @@
   import { onDestroy } from 'svelte';
   import SynthModuleNode from './SynthModuleNode.svelte';
   import PatchCable from './PatchCable.svelte';
-  import TsPlug from './TsPlug.svelte';
+  import TsPlug, { PLUG_LENGTH } from './TsPlug.svelte';
   import type { ModuleNode, PatchMap } from '$lib/modular/types';
-  import { PLUG_LENGTH } from '$lib/modular/constants';
   import { dirToAngleDeg } from '$lib/modular/cableGeometry';
   import { ModularDragController } from '$lib/modular/dragController.svelte';
 

@@ -1,6 +1,8 @@
-<script lang="ts">
-  import { JACK_LENGTH } from '$lib/modular/constants';
+<script module lang="ts">
+  export const JACK_LENGTH = 25;
+</script>
 
+<script lang="ts">
   let {
     showHalo = false,
     class: className = ''
