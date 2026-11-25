@@ -49,6 +49,9 @@ export interface RackControllerConfig {
   onPatchesChange: (patches: PatchMap) => void;
 }
 
+/**
+ * Manages pointer dragging, panning, port snapping, and layout state for the modular rack.
+ */
 export class ModularDragController {
   private config: RackControllerConfig;
 

@@ -38,10 +38,27 @@ function formatBezierPath(
   return `M ${(p0.x + startOffset.x).toFixed(1)} ${(p0.y + startOffset.y).toFixed(1)} C ${(cp1.x + midOffset.x).toFixed(1)} ${(cp1.y + midOffset.y).toFixed(1)}, ${(cp2.x + midOffset.x).toFixed(1)} ${(cp2.y + midOffset.y).toFixed(1)}, ${(p3.x + endOffset.x).toFixed(1)} ${(p3.y + endOffset.y).toFixed(1)}`;
 }
 
+/**
+ * Converts a 2D direction vector to an angle in degrees.
+ *
+ * @param dir - 2D direction vector.
+ * @returns Angle in degrees.
+ */
 export function dirToAngleDeg(dir: Vec2): number {
   return (Math.atan2(dir.y, dir.x) * 180) / Math.PI;
 }
 
+/**
+ * Computes the position, orientation, and tip/boot endpoints of a patch plug during insertion.
+ *
+ * @param sourcePort - Origin port of the cable.
+ * @param targetPos - Target plug tip position.
+ * @param targetDir - Target port outward direction.
+ * @param scrub - Normalized insertion progress in `[0, 1]`.
+ * @param slack - Cable slack multiplier.
+ * @param offset - Dynamic spring offset.
+ * @returns Computed plug pose.
+ */
 export function computePlugPose(
   sourcePort: Port,
   targetPos: Vec2,
@@ -108,6 +125,15 @@ export function computePlugPose(
   };
 }
 
+/**
+ * Solves the cubic Bezier control points for a patch cable between a source port and a plug pose.
+ *
+ * @param sourcePort - Origin port of the cable.
+ * @param plugPose - Computed pose of the target plug.
+ * @param slack - Cable slack multiplier.
+ * @param offset - Dynamic spring offset.
+ * @returns Cubic Bezier curve endpoints and control points.
+ */
 export function solveCableCurve(
   sourcePort: Port,
   plugPose: PlugPose,
@@ -168,6 +194,15 @@ export function solveCableCurve(
   };
 }
 
+/**
+ * Computes SVG path strings and plug geometry for rendering a patch cable.
+ *
+ * @param sourcePort - Origin port of the cable.
+ * @param targetPos - Target plug tip position.
+ * @param targetDir - Target port outward direction.
+ * @param options - Optional scrub, slack, and dynamic offset parameters.
+ * @returns SVG paths and plug pose for rendering.
+ */
 export function computeCableVisuals(
   sourcePort: Port,
   targetPos: Vec2,
@@ -236,6 +271,15 @@ export interface SpringState2D {
   vy: number;
 }
 
+/**
+ * Advances a 2D damped spring simulation by one time step.
+ *
+ * @param state - Current spring position and velocity.
+ * @param dtSeconds - Elapsed time step in seconds.
+ * @param stiffness - Spring stiffness constant.
+ * @param damping - Spring damping factor.
+ * @returns Updated spring state.
+ */
 export function stepSpring2D(
   state: SpringState2D,
   dtSeconds = 1 / 60,
@@ -255,6 +299,9 @@ export function stepSpring2D(
   return { x, y, vx, vy };
 }
 
+/**
+ * Drives a `requestAnimationFrame` spring animation for cable endpoint movement.
+ */
 export class CableSpringAnimation {
   private state: SpringState2D = { x: 0, y: 0, vx: 0, vy: 0 };
   private animFrameId: number | null = null;

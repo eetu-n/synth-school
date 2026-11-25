@@ -1,3 +1,6 @@
+/**
+ * Base wrapper around a Web Audio `AudioNode` that tracks graph inputs and outputs.
+ */
 export default class RoutedAudioNode<T extends AudioNode | null = null> {
     audioNode: T | null;
     name: string;

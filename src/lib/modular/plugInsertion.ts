@@ -23,6 +23,12 @@ export interface PortSnapEvaluation {
 const CONNECTION_SNAP_RADIUS = 45;
 const ALIGN_HOLD_RADIUS = 14;
 
+/**
+ * Maps normalized jack insertion progress `u` in `[0, 1]` through a detent resistance curve.
+ *
+ * @param u - Normalized insertion progress in `[0, 1]`.
+ * @returns Remapped insertion progress in `[0, 1]`.
+ */
 export function applyJackDetent(u: number): number {
   if (u <= 0) return 0;
   if (u >= 1) return 1;
@@ -48,6 +54,15 @@ export function applyJackDetent(u: number): number {
   );
 }
 
+/**
+ * Evaluates whether a dragged plug should snap to or insert into a given port.
+ *
+ * @param pointer - Current pointer position in rack coordinates.
+ * @param velocity - Current pointer velocity vector.
+ * @param port - Candidate target port.
+ * @param context - Snap hysteresis and obstruction context.
+ * @returns Snap evaluation including capture state and insertion progress.
+ */
 export function evaluatePortSnap(
   pointer: Vec2,
   velocity: Vec2,

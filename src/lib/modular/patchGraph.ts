@@ -1,5 +1,14 @@
 import type { ModuleNode, PatchMap } from './types';
 
+/**
+ * Returns whether a patch cable can connect `sourceId` to `targetId` given the current graph.
+ *
+ * @param nodes - All module nodes in the rack.
+ * @param activePatches - Current map of target node IDs to source node IDs.
+ * @param sourceId - ID of the source module node.
+ * @param targetId - ID of the target module node.
+ * @returns `true` if the connection is valid and the target is not already patched.
+ */
 export function canConnect(
   nodes: ModuleNode[],
   activePatches: PatchMap,
@@ -12,6 +21,13 @@ export function canConnect(
   return nodes.some((n) => n.id === targetId);
 }
 
+/**
+ * Computes the set of module node IDs unlocked by breadth-first traversal from the first phase.
+ *
+ * @param nodes - All module nodes in the rack.
+ * @param effectivePatches - Active patches (including any in-progress preview patch).
+ * @returns Set of unlocked module node IDs.
+ */
 export function computeUnlockedNodes(nodes: ModuleNode[], effectivePatches: PatchMap): Set<string> {
   if (nodes.length === 0) return new Set();
   const firstPhase = Math.min(...nodes.map((n) => n.phase));

@@ -6,6 +6,13 @@ export interface UseFaustNodeOptions {
   outputNode?: () => RoutedAudioNode<any> | null | undefined;
 }
 
+/**
+ * Reactive Svelte hook that loads a Faust DSP node and connects it to an optional output node.
+ *
+ * @param dspName - Name of the compiled Faust DSP module to load.
+ * @param outputNodeOrOptions - Output node getter or options object.
+ * @returns Reactive getter for the created `FaustNode`, or `null` while loading.
+ */
 export function useFaustNode(
   dspName: string,
   outputNodeOrOptions?: (() => RoutedAudioNode<any> | null | undefined) | UseFaustNodeOptions

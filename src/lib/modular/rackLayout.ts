@@ -29,6 +29,15 @@ export interface RackLayoutResult {
   rackHeight: number;
 }
 
+/**
+ * Computes input and output port positions and directions for a module node.
+ *
+ * @param position - Top-left position of the module card.
+ * @param axis - Rack layout axis (`'x'` or `'y'`).
+ * @param outputCount - Number of output ports on the module.
+ * @param measured - Optional measured dimensions of the module card.
+ * @returns Input and output port descriptors.
+ */
 export function computeNodePorts(
   position: Vec2,
   axis: RackAxis,
@@ -84,6 +93,16 @@ export function computeNodePorts(
   };
 }
 
+/**
+ * Computes positions, ports, and bounds for all module nodes in the rack.
+ *
+ * @param nodes - Module nodes to lay out.
+ * @param containerWidth - Available rack container width in pixels.
+ * @param containerHeight - Available rack container height in pixels.
+ * @param axis - Rack layout axis (`'x'` or `'y'`).
+ * @param measurements - Optional map of measured module card dimensions.
+ * @returns Computed node positions, ports, and total rack bounds.
+ */
 export function computeRackLayout(
   nodes: ModuleNode[],
   containerWidth: number,
