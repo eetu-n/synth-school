@@ -1,3 +1,6 @@
+/**
+ * Reactive Svelte hook that tracks `window.devicePixelRatio` across display changes.
+ */
 export function useDpr() {
   let dpr = $state(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
 

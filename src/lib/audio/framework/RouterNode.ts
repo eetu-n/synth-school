@@ -1,5 +1,8 @@
 import RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
 
+/**
+ * Pass-through routing node that forwards connections between its inputs and outputs.
+ */
 export default class RouterNode extends RoutedAudioNode{
     constructor (name: string, context: AudioContext) {
         super(name, context);

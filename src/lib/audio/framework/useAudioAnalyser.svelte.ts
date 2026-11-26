@@ -9,6 +9,13 @@ export interface UseAudioAnalyserOptions {
   maxDecibels?: number;
 }
 
+/**
+ * Reactive Svelte hook that attaches an `AnalyserNode` to the given input node.
+ *
+ * @param getInputNode - Getter returning the routed audio node to analyse.
+ * @param options - Optional analyser configuration.
+ * @returns Reactive getters for the analyser node and time/frequency data arrays.
+ */
 export function useAudioAnalyser(
   getInputNode: () => RoutedAudioNode<any> | null | undefined,
   options: UseAudioAnalyserOptions = {}

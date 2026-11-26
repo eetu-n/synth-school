@@ -1,0 +1,227 @@
+<svelte:options namespace="svg" />
+
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import {
+    CableSpringAnimation,
+    computeCableVisuals,
+    dirToAngleDeg
+  } from '$lib/modular/cableGeometry';
+  import type { Port, Vec2 } from '$lib/modular/types';
+  import TsPlug from './TsPlug.svelte';
+
+  let {
+    sourcePort,
+    targetPos,
+    targetDir,
+    color = 'var(--color-primary)',
+    slack = 1.0,
+    dragging = false,
+    scrub = 1,
+    targetId,
+    onStartReconnect,
+    onDisconnect
+  }: {
+    sourcePort: Port;
+    targetPos: Vec2;
+    targetDir: Vec2;
+    color?: string;
+    slack?: number;
+    dragging?: boolean;
+    scrub?: number;
+    targetId?: string;
+    onStartReconnect?: (targetId: string, event: PointerEvent) => void;
+    onDisconnect?: (targetId: string) => void;
+  } = $props();
+
+  let dynamicOffset = $state<Vec2>({ x: 0, y: 0 });
+  const springAnim = new CableSpringAnimation((d) => {
+    dynamicOffset = d;
+  });
+
+  $effect(() => {
+    springAnim.trackEndpoints(sourcePort.pos.x, sourcePort.pos.y, targetPos.x, targetPos.y);
+  });
+
+  onDestroy(() => {
+    springAnim.destroy();
+  });
+
+  let isHovered = $state(false);
+  let lastHoverTime = 0;
+
+  function strumCable(event: PointerEvent, minSpeed = 1) {
+    const dx = targetPos.x - sourcePort.pos.x;
+    const dy = targetPos.y - sourcePort.pos.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const nx = -dy / dist;
+    const ny = dx / dist;
+
+    const mx = event.movementX;
+    const my = event.movementY;
+    const speed = Math.hypot(mx, my);
+
+    if (speed < minSpeed && minSpeed <= 1.5) return;
+
+    let rawIx: number;
+    let rawIy: number;
+
+    if (speed < minSpeed && minSpeed > 1.5) {
+      const proj = mx * nx + my * ny;
+      const sign = proj !== 0 ? Math.sign(proj) : Math.random() > 0.5 ? 1 : -1;
+      rawIx = nx * sign * minSpeed;
+      rawIy = ny * sign * minSpeed;
+    } else {
+      const proj = mx * nx + my * ny;
+      rawIx = nx * proj + mx * 0.3;
+      rawIy = ny * proj + my * 0.3;
+    }
+
+    const mag = Math.hypot(rawIx, rawIy);
+    if (mag < 0.01) return;
+    const clamped = Math.min(9, Math.max(2.5, mag * 0.5));
+    springAnim.applyImpulse2D((rawIx / mag) * clamped, (rawIy / mag) * clamped);
+  }
+
+  function handleCablePointerEnter(event: PointerEvent) {
+    isHovered = true;
+    strumCable(event, 6);
+  }
+
+  function handleCablePointerMove(event: PointerEvent) {
+    const now = performance.now();
+    if (now - lastHoverTime < 40) return;
+    lastHoverTime = now;
+    strumCable(event, 1.5);
+  }
+
+  function handleCablePointerLeave() {
+    isHovered = false;
+  }
+
+  function handleReconnectKeydown(event: KeyboardEvent) {
+    if (!targetId) return;
+    if (
+      event.key === 'Enter' ||
+      event.key === ' ' ||
+      event.key === 'Backspace' ||
+      event.key === 'Delete'
+    ) {
+      event.preventDefault();
+      onDisconnect?.(targetId);
+    }
+  }
+
+  const hovered = $derived(!dragging && isHovered);
+  const coreWidth = $derived(hovered ? 10.5 : 8.5);
+  const outlineWidth = $derived(coreWidth + 3.5);
+
+  const sourceAngleDeg = $derived(dirToAngleDeg(sourcePort.dir));
+
+  const visuals = $derived(
+    computeCableVisuals(sourcePort, targetPos, targetDir, {
+      scrub,
+      slack,
+      dynamicOffset
+    })
+  );
+</script>
+
+{#if visuals.path}
+  <g class="patch-cable select-none pointer-events-none" role="group">
+    <!-- Pin-anchored perspective shadow -->
+    <path
+      d={visuals.shadowPath}
+      fill="none"
+      stroke="rgba(0, 0, 0, 0.13)"
+      stroke-width="12"
+      stroke-linecap="round"
+    />
+
+    <!-- Outer dark casing outline -->
+    <path
+      d={visuals.path}
+      fill="none"
+      stroke="#1e293b"
+      stroke-width={outlineWidth}
+      stroke-linecap="round"
+      class={!dragging ? 'transition-[stroke-width] duration-150' : undefined}
+    />
+
+    <!-- Main colored cable core -->
+    <path
+      d={visuals.path}
+      fill="none"
+      stroke={color}
+      stroke-width={coreWidth}
+      stroke-linecap="round"
+      class={!dragging
+        ? `transition-[stroke-width,filter] duration-150 ${hovered ? 'brightness-125' : ''}`
+        : undefined}
+    />
+
+    <!-- Cylindrical specular highlight -->
+    <path
+      d={visuals.highlightPath}
+      fill="none"
+      stroke="rgba(255, 255, 255, 0.32)"
+      stroke-width="2"
+      stroke-linecap="round"
+    />
+
+    <!-- Transparent hit area for hover strumming interaction -->
+    {#if !dragging}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <path
+        d={visuals.path}
+        fill="none"
+        stroke="transparent"
+        stroke-width="32"
+        class="pointer-events-auto cursor-pointer"
+        onpointerenter={handleCablePointerEnter}
+        onpointermove={handleCablePointerMove}
+        onpointerleave={handleCablePointerLeave}
+      />
+    {/if}
+
+    <!-- Output connector on source module (rendered in front of cable) -->
+    <g transform="translate({sourcePort.pos.x}, {sourcePort.pos.y}) rotate({sourceAngleDeg})">
+      <rect
+        x="-7.5"
+        y="-11"
+        width="15"
+        height="22"
+        rx="4"
+        fill="#334155"
+        stroke="#1e293b"
+        stroke-width="2"
+      />
+    </g>
+
+    <!-- TS plug at target end (rendered after cable so cable end tucks into rubber boot) -->
+    <g transform="translate({targetPos.x}, {targetPos.y})">
+      <TsPlug
+        {color}
+        insertion={visuals.plugPose.insertion}
+        angle={visuals.plugPose.angleDeg}
+        animate={!dragging}
+      />
+    </g>
+  </g>
+
+  <!-- Interactive anchor at target jack allowing disconnection or reconnection -->
+  {#if !dragging && targetId}
+    <circle
+      cx={targetPos.x + targetDir.x * 20}
+      cy={targetPos.y + targetDir.y * 20}
+      r="40"
+      fill="transparent"
+      class="pointer-events-auto touch-none cursor-grab active:cursor-grabbing"
+      onpointerdown={(e) => onStartReconnect?.(targetId, e)}
+      onkeydown={handleReconnectKeydown}
+      role="button"
+      tabindex="0"
+      aria-label="Disconnect or re-patch cable"
+    />
+  {/if}
+{/if}

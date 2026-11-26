@@ -16,10 +16,16 @@ function createNewPromise() {
 // Initial promise
 createNewPromise();
 
+/**
+ * Returns a promise that resolves when the shared `AudioContext` is running.
+ */
 export function getAudioContext(): Promise<AudioContext> {
     return audioContextPromise;
 }
 
+/**
+ * Creates or resumes the shared `AudioContext` and updates `audioState`.
+ */
 export function startAudioContext(): AudioContext {
     if (audioContext && audioContext.state === 'running') {
         resolveAudioContext(audioContext);
@@ -58,6 +64,9 @@ export function startAudioContext(): AudioContext {
     return audioContext;
 }
 
+/**
+ * Closes the active `AudioContext`, clears `audioState`, and resets the context promise.
+ */
 export function closeAudioContext() {
     if (!audioContext || audioContext.state === 'closed') return;
     

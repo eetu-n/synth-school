@@ -8,6 +8,9 @@ export interface FilterParams {
   slope?: number;
 }
 
+/**
+ * Multi-stage biquad filter node supporting selectable 12, 24, or 48 dB/oct slopes.
+ */
 export default class CascadingFilterNode extends RoutedAudioNode<BiquadFilterNode> {
   public filterNodes: BiquadFilterNode[];
 

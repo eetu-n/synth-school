@@ -6,6 +6,9 @@ import {
 } from '@grame/faustwasm/dist/esm/index.js';
 import RoutedAudioNode from './RoutedAudioNode.ts';
 
+/**
+ * Audio node wrapping a compiled Faust AudioWorkletNode within the routed audio graph.
+ */
 export default class FaustNode extends RoutedAudioNode<FaustAudioWorkletNode> {
 	started: boolean = false;
 	error: string | null = null;

@@ -6,6 +6,9 @@ export interface BandRegion {
 
 export type FilterType = "lowpass" | "highpass" | "bandpass";
 
+/**
+ * Computes and caches frequency magnitude response data for Web Audio filter nodes.
+ */
 export class FilterResponseAnalyzer {
     private freqArrayCache: Float32Array<ArrayBuffer> | null = null;
     private magResponseCache: Float32Array<ArrayBuffer> | null = null;
