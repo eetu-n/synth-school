@@ -8,6 +8,7 @@ export default class RoutedAudioNode<T extends AudioNode | null = null> {
 
     private outputs = Array<RoutedAudioNode<any>>();
     private inputs = Array<RoutedAudioNode<any>>();
+    private paramOutputs: AudioParam[] = [];
 
     constructor(name: string, context: AudioContext, audioNode: T | null = null) {
         this.name = name;
@@ -43,8 +44,14 @@ export default class RoutedAudioNode<T extends AudioNode | null = null> {
 
     // This is to facilitate RouterNode
     connectFrom(inputNode: RoutedAudioNode<any>) {
-        if (!inputNode.audioNode) console.error("Attempting to connect input node " + inputNode.name + " to output node " + this.name + ", but input has no audioNode");
-        if (!this.audioNode) console.error("Attempting to connect input node " + inputNode.name + " to output node " + this.name + ", but output has no audioNode");
+        if (!inputNode.audioNode) {
+            console.error("Attempting to connect input node " + inputNode.name + " to output node " + this.name + ", but input has no audioNode");
+            return;
+        }
+        if (!this.audioNode) {
+            console.error("Attempting to connect input node " + inputNode.name + " to output node " + this.name + ", but output has no audioNode");
+            return;
+        }
         
         inputNode.audioNode.connect(this.audioNode);
         console.log("Connected " + inputNode.name + " to " + this.name);
@@ -55,6 +62,23 @@ export default class RoutedAudioNode<T extends AudioNode | null = null> {
         this.addOutput(outputNode);
         outputNode.addInput(this);
     };
+
+    connectParam(param: AudioParam): void {
+        if (!this.audioNode || this.paramOutputs.includes(param)) return;
+        this.audioNode.connect(param);
+        this.paramOutputs.push(param);
+    }
+
+    disconnectParam(param: AudioParam): void {
+        if (this.audioNode) {
+            try {
+                this.audioNode.disconnect(param);
+            } catch (e) {
+                // Ignore DOMException if already disconnected
+            }
+        }
+        this.paramOutputs = this.paramOutputs.filter(p => p !== param);
+    }
 
     disconnectFrom(inputNode: RoutedAudioNode<any>) {
         if (inputNode.audioNode && this.audioNode) {
@@ -89,6 +113,11 @@ export default class RoutedAudioNode<T extends AudioNode | null = null> {
         const currentInputs = [...this.inputs];
         for (const input of currentInputs) {
             input.disconnect(this);
+        }
+
+        const currentParamOutputs = [...this.paramOutputs];
+        for (const param of currentParamOutputs) {
+            this.disconnectParam(param);
         }
 
         this.disconnectAll();
