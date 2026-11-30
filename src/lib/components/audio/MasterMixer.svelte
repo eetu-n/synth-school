@@ -1,6 +1,6 @@
 <script lang="ts">
-    import FaustNode from "$lib/audio/framework/FaustNode";
     import { getAudioContext } from "$lib/audio/framework/audioContextManager";
+    import { setSmoothParam } from "$lib/audio/framework/audioParam";
     import HSlider from "$lib/components/ui/inputs/HSlider.svelte";
 
     import mutedIcon from "$lib/assets/volume-mute.svg?raw";
@@ -15,7 +15,7 @@
         preNode = $bindable(),
         destinationNode = $bindable(),
     }: {
-        masterNode: FaustNode | null;
+        masterNode: RoutedAudioNode<GainNode> | null;
         preNode: RouterNode | null;
         destinationNode: RoutedAudioNode<AudioDestinationNode> | null;
     } = $props();
@@ -25,11 +25,15 @@
 
     $effect(() => {
         let active = true;
+        let localMaster: RoutedAudioNode<GainNode> | null = null;
         (async () => {
-            let context = await getAudioContext();
+            const context = await getAudioContext();
             if (!active) return;
 
-            masterNode = (await FaustNode.create("master_mixer", context)) as FaustNode;
+            const gainNode = context.createGain();
+            gainNode.gain.setValueAtTime(mute ? 0 : gain, context.currentTime);
+            localMaster = new RoutedAudioNode("master_mixer", context, gainNode);
+            masterNode = localMaster;
             preNode = new RouterNode("pre_master_router", context);
             destinationNode = new RoutedAudioNode(
                 "destination",
@@ -37,31 +41,30 @@
                 context.destination,
             );
 
-            if (masterNode && preNode) preNode.connect(masterNode);
-            if (masterNode && destinationNode) masterNode.connect(destinationNode);
-
-            masterNode.setParamValue("Gain", gain);
-            masterNode.setParamValue("Mute", mute ? 1 : 0);
+            preNode.connect(localMaster);
+            localMaster.connect(destinationNode);
         })();
 
         return () => {
             active = false;
-            masterNode?.destroy();
+            localMaster?.destroy();
+            masterNode = null;
+            preNode = null;
+            destinationNode = null;
         };
     });
 
     function handleGainChange() {
-        if (!masterNode) return;
-
-        masterNode.setParamValue("Gain", gain);
-
         mute = gain === 0;
     }
 
     $effect(() => {
-        if (!masterNode) return;
-
-        masterNode.setParamValue("Mute", mute ? 1 : 0);
+        if (!masterNode?.audioNode) return;
+        setSmoothParam(
+            masterNode.audioNode.gain,
+            mute ? 0 : gain,
+            masterNode.context,
+        );
     });
 </script>
 
@@ -86,4 +89,3 @@
         <HSlider oninput={handleGainChange} bind:value={gain} class="header-slider" />
     </div>
 </div>
-
