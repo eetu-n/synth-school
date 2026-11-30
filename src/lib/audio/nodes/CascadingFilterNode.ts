@@ -1,4 +1,5 @@
 import RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
+import { setSmoothParam } from "$lib/audio/framework/audioParam";
 import { FilterResponseAnalyzer } from "$lib/audio/nodes/FilterResponseAnalyzer";
 
 export interface FilterParams {
@@ -6,6 +7,7 @@ export interface FilterParams {
   q?: number;
   type?: number | BiquadFilterType;
   slope?: number;
+  smooth?: boolean;
 }
 
 /**
@@ -44,6 +46,14 @@ export default class CascadingFilterNode extends RoutedAudioNode<BiquadFilterNod
   get activeFilter(): BiquadFilterNode {
     const idx = Math.min(this.slopeSelect - 1, this.filterNodes.length - 1);
     return this.filterNodes[Math.max(0, idx)];
+  }
+
+  get frequencyParams(): AudioParam[] {
+    return this.filterNodes.map(fn => fn.frequency);
+  }
+
+  get qParams(): AudioParam[] {
+    return this.filterNodes.map(fn => fn.Q);
   }
 
   override connectFrom(inputNode: RoutedAudioNode<any>) {
@@ -96,17 +106,22 @@ export default class CascadingFilterNode extends RoutedAudioNode<BiquadFilterNod
       }
     }
 
-    this.updateParams();
+    this.updateParams(params.smooth);
   }
 
-  private updateParams() {
+  private updateParams(smooth = false) {
     const typeStr: BiquadFilterType = 
       this.filtSelect === 0 ? "lowpass" :
       this.filtSelect === 1 ? "highpass" : "bandpass";
 
     this.filterNodes.forEach(fn => {
-      fn.frequency.value = this.cutoffFreq;
-      fn.Q.value = this.qValue / this.slopeSelect;
+      if (smooth) {
+        setSmoothParam(fn.frequency, this.cutoffFreq, this.context);
+        setSmoothParam(fn.Q, this.qValue / this.slopeSelect, this.context);
+      } else {
+        fn.frequency.value = this.cutoffFreq;
+        fn.Q.value = this.qValue / this.slopeSelect;
+      }
       fn.type = typeStr;
     });
   }
