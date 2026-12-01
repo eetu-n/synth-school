@@ -3,7 +3,7 @@ import { getAudioContext } from "$lib/audio/framework/audioContextManager";
 import { audioState } from "$lib/audio/framework/audioState.svelte";
 
 export interface UseAutomationNodeOptions {
-	targetParam?: () => AudioParam | null | undefined;
+    targetParam?: () => AudioParam | null | undefined;
 }
 
 /**
@@ -15,62 +15,62 @@ export interface UseAutomationNodeOptions {
  * @returns Reactive getter for the created automation node, or `null` while inactive or loading.
  */
 export function useAutomationNode<T extends AutomationNode<any>>(
-	factory: (context: AudioContext) => T | null | Promise<T | null>,
-	targetParamOrOptions?: (() => AudioParam | null | undefined) | UseAutomationNodeOptions
+    factory: (context: AudioContext) => T | null | Promise<T | null>,
+    targetParamOrOptions?: (() => AudioParam | null | undefined) | UseAutomationNodeOptions
 ) {
-	let node = $state<T | null>(null);
+    let node = $state<T | null>(null);
 
-	const getTarget =
-		typeof targetParamOrOptions === "function"
-			? targetParamOrOptions
-			: targetParamOrOptions?.targetParam;
+    const getTarget =
+        typeof targetParamOrOptions === "function"
+            ? targetParamOrOptions
+            : targetParamOrOptions?.targetParam;
 
-	$effect(() => {
-		const activeContext = audioState.context;
-		if (!activeContext) {
-			node = null;
-			return;
-		}
+    $effect(() => {
+        const activeContext = audioState.context;
+        if (!activeContext) {
+            node = null;
+            return;
+        }
 
-		let activeNode: T | null = null;
-		let isDestroyed = false;
+        let activeNode: T | null = null;
+        let isDestroyed = false;
 
-		async function init() {
-			const context = await getAudioContext();
-			if (isDestroyed || context !== activeContext) return;
+        async function init() {
+            const context = await getAudioContext();
+            if (isDestroyed || context !== activeContext) return;
 
-			const created = await factory(context);
-			if (isDestroyed || context !== activeContext) {
-				created?.destroy();
-				return;
-			}
-			node = created;
-			activeNode = created;
-		}
+            const created = await factory(context);
+            if (isDestroyed || context !== activeContext) {
+                created?.destroy();
+                return;
+            }
+            node = created;
+            activeNode = created;
+        }
 
-		init();
+        init();
 
-		return () => {
-			isDestroyed = true;
-			activeNode?.destroy();
-			node = null;
-		};
-	});
+        return () => {
+            isDestroyed = true;
+            activeNode?.destroy();
+            node = null;
+        };
+    });
 
-	if (getTarget) {
-		$effect(() => {
-			const currentTarget = getTarget();
-			const currentNode = node;
-			if (currentNode && currentTarget) {
-				currentNode.connect(currentTarget);
-				return () => currentNode.disconnect(currentTarget);
-			}
-		});
-	}
+    if (getTarget) {
+        $effect(() => {
+            const currentTarget = getTarget();
+            const currentNode = node;
+            if (currentNode && currentTarget) {
+                currentNode.connect(currentTarget);
+                return () => currentNode.disconnect(currentTarget);
+            }
+        });
+    }
 
-	return {
-		get current(): T | null {
-			return node;
-		}
-	};
+    return {
+        get current(): T | null {
+            return node;
+        }
+    };
 }

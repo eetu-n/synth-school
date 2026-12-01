@@ -10,12 +10,12 @@ import RoutedAudioNode from './RoutedAudioNode.ts';
  * Audio node wrapping a compiled Faust AudioWorkletNode within the routed audio graph.
  */
 export default class FaustNode extends RoutedAudioNode<FaustAudioWorkletNode> {
-	started: boolean = false;
-	error: string | null = null;
+    started: boolean = false;
+    error: string | null = null;
 
-	protected constructor(name: string, context: AudioContext, workletNode: FaustAudioWorkletNode) {
-		super(name, context, workletNode);
-	}
+    protected constructor(name: string, context: AudioContext, workletNode: FaustAudioWorkletNode) {
+        super(name, context, workletNode);
+    }
 
     static async create(name: string, context: AudioContext, inputs = [], outputs = []) {
         const { audioLoadingState } = await import('./audioState.svelte.ts');

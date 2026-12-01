@@ -7,16 +7,16 @@
  * @param timeConstant - Exponential approach time constant in seconds; `<= 0` sets immediately.
  */
 export function setSmoothParam(
-	param: AudioParam,
-	value: number,
-	context: AudioContext,
-	timeConstant = 0.01
+    param: AudioParam,
+    value: number,
+    context: AudioContext,
+    timeConstant = 0.01
 ): void {
-	const now = context.currentTime;
-	param.cancelScheduledValues(now);
-	if (timeConstant <= 0) {
-		param.setValueAtTime(value, now);
-	} else {
-		param.setTargetAtTime(value, now, timeConstant);
-	}
+    const now = context.currentTime;
+    param.cancelScheduledValues(now);
+    if (timeConstant <= 0) {
+        param.setValueAtTime(value, now);
+    } else {
+        param.setTargetAtTime(value, now, timeConstant);
+    }
 }

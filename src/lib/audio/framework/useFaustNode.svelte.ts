@@ -12,20 +12,20 @@ export type UseFaustNodeOptions = UseAudioNodeOptions;
  * @returns Reactive getter for the created `FaustNode`, or `null` while loading.
  */
 export function useFaustNode(
-	dspName: string,
-	outputNodeOrOptions?: (() => RoutedAudioNode<any> | null | undefined) | UseFaustNodeOptions
+    dspName: string,
+    outputNodeOrOptions?: (() => RoutedAudioNode<any> | null | undefined) | UseFaustNodeOptions
 ) {
-	const audio = useAudioNode(
-		(context) => FaustNode.create(dspName, context),
-		outputNodeOrOptions
-	);
+    const audio = useAudioNode(
+        (context) => FaustNode.create(dspName, context),
+        outputNodeOrOptions
+    );
 
-	return {
-		get current() {
-			return audio.current;
-		},
-		setParam(param: string, value: number | boolean) {
-			audio.current?.setParamValue(param, typeof value === "boolean" ? (value ? 1 : 0) : value);
-		}
-	};
+    return {
+        get current() {
+            return audio.current;
+        },
+        setParam(param: string, value: number | boolean) {
+            audio.current?.setParamValue(param, typeof value === "boolean" ? (value ? 1 : 0) : value);
+        }
+    };
 }
