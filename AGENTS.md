@@ -1,6 +1,7 @@
 # Agent Instructions
 
 ## General Instructions
+- Tabs are 4 spaces
 - You can be less verbose than in general, the generated code is most important. I'll ask for clarification if needed.
 - Edit this file whenever I give general instructions on how to behave
 - Do not assume the user wants more than explicitly asked for; keep implementations strictly minimal to what was requested.
