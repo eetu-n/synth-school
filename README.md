@@ -8,7 +8,7 @@ An interactive web-based synthesizer education platform built with SvelteKit, Sv
   - `dsp/`: Faust DSP source scripts compiled to WebAssembly.
   - `framework/`: Audio graph abstractions, parameter helpers, and lifecycle management (see [`src/lib/audio/framework/README.md`](src/lib/audio/framework/README.md)).
   - `nodes/`: Native Web Audio building-block nodes and filter analysis utilities (see [`src/lib/audio/nodes/README.md`](src/lib/audio/nodes/README.md)).
-  - `melodies.ts`, `sequencer.ts`: Melody data and Web Audio timeline scheduler.
+  - `abc.ts`, `melodies/`, `sequencer.ts`: ABC notation parser, `.abc` melody files, and Web Audio timeline scheduler.
 - **`src/lib/modular/`**: Modular learning path and patch cable system (see [`src/lib/modular/README.md`](src/lib/modular/README.md)).
 - **`src/lib/curriculum/`**: Course manifests, module sequencing, and lesson metadata.
 - **`src/lib/components/`**:

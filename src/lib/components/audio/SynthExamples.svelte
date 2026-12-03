@@ -1,6 +1,6 @@
 <script lang="ts">
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-  import { LICK_MELODY } from "$lib/audio/melodies";
+  import lickAbc from "$lib/audio/melodies/lick.abc?raw";
   import type EnvelopeNode from "$lib/audio/nodes/EnvelopeNode";
   import type OscNode from "$lib/audio/nodes/OscNode";
   import type { OscWaveform } from "$lib/audio/nodes/OscNode";
@@ -25,7 +25,6 @@
     node?: RoutedAudioNode<any> | null;
   } = $props();
 
-  let tempo = $state(90);
   let mixerNode = $state<VcaNode | null>(null);
   let voices = $state<Record<OscWaveform, { osc: OscNode | null; env: EnvelopeNode | null }>>({
     sawtooth: { osc: null, env: null },
@@ -42,7 +41,7 @@
     if (!active) return;
     const { osc, env } = voices[wave];
     if (!osc || !env) return;
-    new Sequencer(osc.context, osc, env).play(LICK_MELODY, tempo);
+    new Sequencer(osc.context, osc, env).play(lickAbc);
   }
 </script>
 
