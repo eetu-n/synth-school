@@ -43,8 +43,14 @@ export default class RoutedAudioNode<T extends AudioNode | null = null> {
 
     // This is to facilitate RouterNode
     connectFrom(inputNode: RoutedAudioNode<any>) {
-        if (!inputNode.audioNode) console.error("Attempting to connect input node " + inputNode.name + " to output node " + this.name + ", but input has no audioNode");
-        if (!this.audioNode) console.error("Attempting to connect input node " + inputNode.name + " to output node " + this.name + ", but output has no audioNode");
+        if (!inputNode.audioNode) {
+            console.error("Attempting to connect input node " + inputNode.name + " to output node " + this.name + ", but input has no audioNode");
+            return;
+        }
+        if (!this.audioNode) {
+            console.error("Attempting to connect input node " + inputNode.name + " to output node " + this.name + ", but output has no audioNode");
+            return;
+        }
         
         inputNode.audioNode.connect(this.audioNode);
         console.log("Connected " + inputNode.name + " to " + this.name);

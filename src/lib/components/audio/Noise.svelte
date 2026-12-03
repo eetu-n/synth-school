@@ -1,31 +1,27 @@
 <script lang="ts">
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-  import type FaustNode from "$lib/audio/framework/FaustNode";
-  import { useFaustNode } from "$lib/audio/framework/useFaustNode.svelte";
+  import { useAudioNode } from "$lib/audio/framework/useAudioNode.svelte";
+  import NoiseNode from "$lib/audio/nodes/NoiseNode";
   import Toggle from "$lib/components/ui/inputs/Toggle.svelte";
 
   let {
     outputNode = null,
-    faustNode = $bindable<FaustNode | null>(null),
-    noiseNode = $bindable<FaustNode | null>(null),
+    node = $bindable<RoutedAudioNode<any> | null>(null),
     isPlaying = $bindable(false),
   }: {
     outputNode?: RoutedAudioNode<any> | null;
-    faustNode?: FaustNode | null;
-    noiseNode?: FaustNode | null;
+    node?: RoutedAudioNode<any> | null;
     isPlaying?: boolean;
   } = $props();
 
-  const faust = useFaustNode("noise", () => outputNode);
+  const audio = useAudioNode((ctx) => new NoiseNode("noise", ctx), () => outputNode);
 
   $effect(() => {
-    faustNode = faust.current;
-    noiseNode = faust.current;
+    node = audio.current;
   });
 
-  // Sync play state
   $effect(() => {
-    faust.setParam("play", isPlaying);
+    audio.current?.setPlaying(isPlaying);
   });
 </script>
 

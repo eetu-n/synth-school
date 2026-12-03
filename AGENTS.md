@@ -1,12 +1,15 @@
 # Agent Instructions
 
 ## General Instructions
+- Tabs are 4 spaces
 - You can be less verbose than in general, the generated code is most important. I'll ask for clarification if needed.
 - Edit this file whenever I give general instructions on how to behave
 - Do not assume the user wants more than explicitly asked for; keep implementations strictly minimal to what was requested.
 - Do not write or invent description fields, explanatory text, or similar content unless explicitly asked.
 - Do not write any user facing text, except for simple things such as aria labels or obvious button labels — write in a TODO instead when text is needed.
 - Code comments should be used when necessary, but not when just re-iterating things that are clear from reading the code.
+    - Omit redundant JSDoc/TSDoc on methods, getters, constructors, and self-evident parameters.
+    - For docblocks required by `jsdoc/require-jsdoc` on exported classes and functions, keep them brief and include only non-obvious details (e.g. units, valid ranges, or edge-case behavior).
 - Maintain a README.md:
     - Before reading source files, check README.md for the general structure and what to expect.
     - Whenever making or discovering structural or architectural changes, update README.md accordingly.

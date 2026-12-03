@@ -1,25 +1,21 @@
 <script lang="ts">
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-  import { useFaustNode } from "$lib/audio/framework/useFaustNode.svelte";
+  import type VcaNode from "$lib/audio/nodes/VcaNode";
+  import Osc from "$lib/components/audio/nodes/Osc.svelte";
+  import Vca from "$lib/components/audio/nodes/Vca.svelte";
   import HSlider from "$lib/components/ui/inputs/HSlider.svelte";
 
   let {
     outputNode,
-  }: { outputNode: RoutedAudioNode | null } = $props();
+  }: { outputNode: RoutedAudioNode<any> | null } = $props();
 
   let frequency = $state(500);
   let isPlaying = $state(false);
-
-  const faust = useFaustNode("sinSynth", () => outputNode);
-
-  $effect(() => {
-    faust.setParam("frequency", frequency);
-  });
-
-  $effect(() => {
-    faust.setParam("play", isPlaying);
-  });
+  let vcaNode = $state<VcaNode | null>(null);
 </script>
+
+<Osc type="sine" {frequency} outputNode={vcaNode} />
+<Vca gain={isPlaying ? 0.5 : 0} bind:node={vcaNode} {outputNode} />
 
 <div class="flex flex-col gap-4 p-4">
   <div class="flex flex-col gap-2">

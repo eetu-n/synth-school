@@ -4,23 +4,23 @@ Web Audio and Faust WebAssembly runtime infrastructure and graph topology manage
 
 ## Structure
 
-- **Context & State**: `audioContextManager.ts` manages context lifecycle and browser autoplay unlocking; `audioState.svelte.ts` tracks active nodes and DSP compilation state.
-- **Routing Graph**: `RoutedAudioNode.ts` tracks connection topology across Web Audio nodes; `RouterNode.ts` acts as a pass-through junction for fan-in/fan-out routing.
-- **Faust Integration**: `FaustNode.ts` wraps Faust WebAssembly worklets; `useFaustNode.svelte.ts` and `useAudioAnalyser.svelte.ts` provide lifecycle runes for components and visualizers.
+- **Context & State**: `audioContextManager.ts` manages context lifecycle and browser autoplay unlocking; `audioState.svelte.ts` tracks active graph nodes (with a native `GainNode` master) and DSP loading state.
+- **Routing & Parameters**: `RoutedAudioNode.ts` tracks audio-signal graph topology; `AutomationNode.ts` routes control/modulation signals to `AudioParam` targets; `RouterNode.ts` acts as a pass-through junction for fan-in/fan-out routing; `audioParam.ts` provides smoothed parameter updates.
+- **Lifecycle Hooks & Faust**: `useAudioNode.svelte.ts` and `useAutomationNode.svelte.ts` manage node lifecycles and connections; `FaustNode.ts` wraps Faust WebAssembly worklets with `useFaustNode.svelte.ts` delegating lifecycle to `useAudioNode`; `useAudioAnalyser.svelte.ts` manages visualizers.
 
 ## Architecture Flow
 
 ```
 [ Synth / Oscillator Component ]
-            │ (useFaustNode)
+            │ (useAudioNode / useFaustNode)
             ▼
-       [ FaustNode ]
+   [ RoutedAudioNode / FaustNode ]
             │
             ▼
      [ preMasterNode ] (RouterNode)
             │
             ▼
-      [ masterNode ] (FaustNode - master_mixer)
+      [ masterNode ] (RoutedAudioNode<GainNode>)
             │
             ▼
     [ destinationNode ] (AudioDestinationNode)

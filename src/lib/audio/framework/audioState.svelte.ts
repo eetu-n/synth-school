@@ -1,11 +1,10 @@
 import type RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
 import RouterNode from '$lib/audio/framework/RouterNode';
-import FaustNode from '$lib/audio/framework/FaustNode';
 
 export const audioState = $state({
     context: null as AudioContext | null,
     destinationNode: null as RoutedAudioNode<AudioDestinationNode> | null,
-    masterNode: null as FaustNode | null,
+    masterNode: null as RoutedAudioNode<GainNode> | null,
     preMasterNode: null as RouterNode | null,
     loadingCount: 0
 });

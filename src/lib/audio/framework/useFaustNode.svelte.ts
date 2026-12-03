@@ -1,10 +1,8 @@
 import FaustNode from "$lib/audio/framework/FaustNode";
 import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-import { getAudioContext } from "$lib/audio/framework/audioContextManager";
+import { useAudioNode, type UseAudioNodeOptions } from "$lib/audio/framework/useAudioNode.svelte";
 
-export interface UseFaustNodeOptions {
-  outputNode?: () => RoutedAudioNode<any> | null | undefined;
-}
+export type UseFaustNodeOptions = UseAudioNodeOptions;
 
 /**
  * Reactive Svelte hook that loads a Faust DSP node and connects it to an optional output node.
@@ -14,58 +12,20 @@ export interface UseFaustNodeOptions {
  * @returns Reactive getter for the created `FaustNode`, or `null` while loading.
  */
 export function useFaustNode(
-  dspName: string,
-  outputNodeOrOptions?: (() => RoutedAudioNode<any> | null | undefined) | UseFaustNodeOptions
+    dspName: string,
+    outputNodeOrOptions?: (() => RoutedAudioNode<any> | null | undefined) | UseFaustNodeOptions
 ) {
-  let node = $state<FaustNode | null>(null);
+    const audio = useAudioNode(
+        (context) => FaustNode.create(dspName, context),
+        outputNodeOrOptions
+    );
 
-  const getOutput =
-    typeof outputNodeOrOptions === "function"
-      ? outputNodeOrOptions
-      : outputNodeOrOptions?.outputNode;
-
-  $effect(() => {
-    let activeNode: FaustNode | null = null;
-    let isDestroyed = false;
-
-    async function init() {
-      const context = await getAudioContext();
-      if (isDestroyed) return;
-
-      const created = await FaustNode.create(dspName, context);
-      if (isDestroyed) {
-        created?.destroy();
-        return;
-      }
-      node = created;
-      activeNode = created;
-    }
-
-    init();
-
-    return () => {
-      isDestroyed = true;
-      activeNode?.destroy();
-      node = null;
+    return {
+        get current() {
+            return audio.current;
+        },
+        setParam(param: string, value: number | boolean) {
+            audio.current?.setParamValue(param, typeof value === "boolean" ? (value ? 1 : 0) : value);
+        }
     };
-  });
-
-  if (getOutput) {
-    $effect(() => {
-      const currentOutput = getOutput();
-      if (node && currentOutput) {
-        node.connect(currentOutput);
-        return () => node?.disconnect(currentOutput);
-      }
-    });
-  }
-
-  return {
-    get current() {
-      return node;
-    },
-    setParam(param: string, value: number | boolean) {
-      node?.setParamValue(param, typeof value === "boolean" ? (value ? 1 : 0) : value);
-    },
-  };
 }

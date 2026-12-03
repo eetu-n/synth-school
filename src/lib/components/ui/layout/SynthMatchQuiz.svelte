@@ -4,6 +4,7 @@
   import StaticSubtractiveSynth from '$lib/components/audio/StaticSubtractiveSynth.svelte';
   import SubtractiveSynth from '$lib/components/audio/SubtractiveSynth.svelte';
   import type RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
+  import type { OscWaveform } from '$lib/audio/nodes/OscNode';
 
   interface Props {
     outputNode: RoutedAudioNode | null;
@@ -12,7 +13,7 @@
     next?: string;
     
     // Target Parameters (Optional - will be randomized if not provided)
-    waveform?: number;
+    waveform?: OscWaveform;
     frequency?: number;
     cutoff?: number;
     resonance?: number;
@@ -41,8 +42,10 @@
     return Math.round(val / step) * step;
   };
 
+  const QUIZ_WAVEFORMS: readonly OscWaveform[] = ['sawtooth', 'square', 'triangle'];
+
   const initialRandoms = {
-    waveform: Math.floor(Math.random() * 3),
+    waveform: QUIZ_WAVEFORMS[Math.floor(Math.random() * QUIZ_WAVEFORMS.length)],
     frequency: randomBetween(200, 1200, 10),
     cutoff: randomBetween(400, 5000, 10),
     resonance: randomBetween(1, 6, 0.1),
@@ -83,7 +86,7 @@
 
   // Current values from the interactive synth
   let currentParams = $state({
-    waveform: 0,
+    waveform: 'sawtooth' as OscWaveform,
     frequency: 440,
     cutoff: 2000,
     resonance: 0.5,
