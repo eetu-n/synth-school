@@ -1,11 +1,11 @@
 <script lang="ts">
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
-    import type FaustNode from "$lib/audio/framework/FaustNode";
-
-    let noiseNode = $state<FaustNode | null>(null);
+    import LfoDemo from "$lib/components/audio/LfoDemo.svelte";
+    import RouterNode from "$lib/audio/framework/RouterNode";
+    import { audioState } from "$lib/audio/framework/audioState.svelte";
 </script>
 
-<VSplitDiv {leftSide} {rightSide} audioOverlay="neither"/>
+<VSplitDiv {leftSide} {rightSide} audioOverlay="right"/>
 
 {#snippet leftSide()}
     <h1>LFOs</h1>
@@ -21,5 +21,5 @@
 {/snippet}
 
 {#snippet rightSide()}
-Ha haa
+    <LfoDemo outputNode={audioState.preMasterNode as RouterNode} />
 {/snippet}
