@@ -1,6 +1,23 @@
-import type AutomationNode from "$lib/audio/framework/AutomationNode";
+import { untrack } from "svelte";
+import AutomationNode from "$lib/audio/framework/AutomationNode";
 import { getAudioContext } from "$lib/audio/framework/audioContextManager";
 import { audioState } from "$lib/audio/framework/audioState.svelte";
+
+let nextVersion = 0;
+let automationVersion = $state(0);
+AutomationNode.subscribe(() => {
+    untrack(() => {
+        automationVersion = ++nextVersion;
+    });
+});
+
+/**
+ * Reactively returns all `AutomationNode`s currently connected to `param`.
+ */
+export function getAutomationSources(param: AudioParam | null | undefined): AutomationNode<any>[] {
+    void automationVersion;
+    return param ? AutomationNode.getSources(param) : [];
+}
 
 export interface UseAutomationNodeOptions {
     targetParam?: () => AudioParam | null | undefined;

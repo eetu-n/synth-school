@@ -9,7 +9,7 @@
     import Lfo from "$lib/components/audio/nodes/Lfo.svelte";
     import GateButton from "$lib/components/ui/inputs/GateButton.svelte";
     import HSlider from "$lib/components/ui/inputs/HSlider.svelte";
-    import Frequency from "$lib/components/ui/viz/Frequency.svelte";
+    import Pitch from "$lib/components/ui/viz/Pitch.svelte";
 
     let {
         outputNode = null,
@@ -103,4 +103,4 @@
     />
 </div>
 
-<Frequency inputNode={node ?? undefined} />
+<Pitch {oscNode} envelopeNode={envNode} minHz={200} maxHz={523.25} />
