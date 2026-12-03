@@ -1,12 +1,13 @@
 <script lang="ts">
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-  import { useFaustNode } from "$lib/audio/framework/useFaustNode.svelte";
+  import type { OscWaveform } from "$lib/audio/nodes/OscNode";
+  import SubtractiveVoice from "$lib/components/audio/SubtractiveVoice.svelte";
   import GateButton from "$lib/components/ui/inputs/GateButton.svelte";
 
   let {
     outputNode,
     buttonLabel = 'TRIGGER',
-    waveform = 0,
+    waveform = "sawtooth",
     frequency = 440,
     cutoff = 2000,
     resonance = 1.0,
@@ -16,9 +17,9 @@
     sustain = 0.7,
     release = 200
   }: { 
-    outputNode: RoutedAudioNode | null,
+    outputNode: RoutedAudioNode<any> | null,
     buttonLabel?: string,
-    waveform?: number,
+    waveform?: OscWaveform,
     frequency?: number,
     cutoff?: number,
     resonance?: number,
@@ -30,23 +31,21 @@
   } = $props();
 
   let gate = $state(false);
-
-  const faust = useFaustNode("subtractiveSynth", () => outputNode);
-
-  // Apply static parameters once or when they change via props
-  $effect(() => {
-    faust.setParam("Waveform", waveform);
-    faust.setParam("freq", frequency);
-    faust.setParam("gain", gain);
-    faust.setParam("Cutoff", cutoff);
-    faust.setParam("Resonance", resonance);
-    faust.setParam("Attack", attack);
-    faust.setParam("Decay", decay);
-    faust.setParam("Sustain", sustain);
-    faust.setParam("Release", release);
-    faust.setParam("gate", gate);
-  });
 </script>
+
+<SubtractiveVoice
+  {outputNode}
+  {waveform}
+  freq={frequency}
+  {gain}
+  {cutoff}
+  {resonance}
+  {attack}
+  {decay}
+  {sustain}
+  {release}
+  {gate}
+/>
   
   <GateButton
     bind:gate

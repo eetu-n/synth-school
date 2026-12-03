@@ -1,5 +1,6 @@
 <script lang="ts">
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
+  import type { OscWaveform } from "$lib/audio/nodes/OscNode";
   import SubtractiveVoice from "$lib/components/audio/SubtractiveVoice.svelte";
   import Knob from "$lib/components/ui/inputs/Knob.svelte";
   import GateButton from "$lib/components/ui/inputs/GateButton.svelte";
@@ -11,7 +12,7 @@
     decay = $bindable(500),
     sustain = $bindable(0.7),
     release = $bindable(500),
-    waveSelect = 0,
+    waveSelect = "sawtooth",
     freq = 440,
     gain = 0.5,
     cutoff = 2000,
@@ -25,7 +26,7 @@
     decay?: number;
     sustain?: number;
     release?: number;
-    waveSelect?: number;
+    waveSelect?: OscWaveform;
     freq?: number;
     gain?: number;
     cutoff?: number;

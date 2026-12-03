@@ -1,13 +1,14 @@
 <script lang="ts">
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-  import { useFaustNode } from "$lib/audio/framework/useFaustNode.svelte";
+  import type { OscWaveform } from "$lib/audio/nodes/OscNode";
+  import SubtractiveVoice from "$lib/components/audio/SubtractiveVoice.svelte";
   import Knob from "$lib/components/ui/inputs/Knob.svelte";
   import Radio from "$lib/components/ui/inputs/Radio.svelte";
   import GateButton from "$lib/components/ui/inputs/GateButton.svelte";
 
   let {
     outputNode,
-    waveSelect = $bindable(0),
+    waveSelect = $bindable<OscWaveform>("sawtooth"),
     freq = $bindable(440),
     gain = $bindable(0.5),
     cutoff = $bindable(2000),
@@ -17,8 +18,8 @@
     sustain = $bindable(0.7),
     release = $bindable(100),
   }: {
-    outputNode: RoutedAudioNode | null;
-    waveSelect?: number;
+    outputNode: RoutedAudioNode<any> | null;
+    waveSelect?: OscWaveform;
     freq?: number;
     gain?: number;
     cutoff?: number;
@@ -29,25 +30,22 @@
     release?: number;
   } = $props();
 
-  // --- States ---
   let gate = $state(false);
-
-  const faust = useFaustNode("subtractiveSynth", () => outputNode);
-
-  // --- Parameter Updates ---
-  $effect(() => {
-    faust.setParam("Waveform", waveSelect);
-    faust.setParam("freq", freq);
-    faust.setParam("gain", gain);
-    faust.setParam("gate", gate);
-    faust.setParam("Cutoff", cutoff);
-    faust.setParam("Resonance", resonance);
-    faust.setParam("Attack", attack);
-    faust.setParam("Decay", decay);
-    faust.setParam("Sustain", sustain);
-    faust.setParam("Release", release);
-  });
 </script>
+
+<SubtractiveVoice
+  {outputNode}
+  waveform={waveSelect}
+  {freq}
+  {gain}
+  {cutoff}
+  {resonance}
+  {attack}
+  {decay}
+  {sustain}
+  {release}
+  {gate}
+/>
 
 <div class="flex flex-col gap-8 p-8 bg-base-200 rounded-2xl shadow-xl border border-base-300 max-w-4xl mx-auto">
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -62,9 +60,9 @@
           <Radio
             label="Waveform"
             options={[
-              { label: "Sawtooth", value: 0 },
-              { label: "Square", value: 1 },
-              { label: "Triangle", value: 2 }
+              { label: "Sawtooth", value: "sawtooth" satisfies OscWaveform },
+              { label: "Square", value: "square" satisfies OscWaveform },
+              { label: "Triangle", value: "triangle" satisfies OscWaveform }
             ]}
             bind:value={waveSelect}
           />

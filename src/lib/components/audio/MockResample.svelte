@@ -1,6 +1,8 @@
 <script lang="ts">
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-  import { useFaustNode } from "$lib/audio/framework/useFaustNode.svelte";
+  import type VcaNode from "$lib/audio/nodes/VcaNode";
+  import Osc from "$lib/components/audio/nodes/Osc.svelte";
+  import Vca from "$lib/components/audio/nodes/Vca.svelte";
 
   let {
     outputNode,
@@ -8,24 +10,21 @@
     sampleRate = 2000,
     play = false,
   }: {
-    outputNode: RoutedAudioNode | null;
+    outputNode: RoutedAudioNode<any> | null;
     frequency?: number;
     sampleRate?: number;
     play?: boolean;
   } = $props();
 
-  const faust = useFaustNode("mockResample", () => (play ? outputNode : null));
+  function aliasedFreq(f: number, sr: number): number {
+    const safeSr = Math.max(1, sr);
+    const mod = (((f + safeSr / 2) % safeSr) + safeSr) % safeSr;
+    return Math.abs(mod - safeSr / 2);
+  }
 
-  $effect(() => {
-    faust.setParam("frequency", frequency);
-  });
-
-  $effect(() => {
-    faust.setParam("sampleRate", sampleRate);
-  });
-
-  $effect(() => {
-    faust.setParam("play", play);
-  });
+  let aliased = $derived(aliasedFreq(frequency, sampleRate));
+  let vcaNode = $state<VcaNode | null>(null);
 </script>
 
+<Osc type="sine" frequency={aliased} outputNode={vcaNode} />
+<Vca gain={play ? 0.5 : 0} bind:node={vcaNode} {outputNode} />
