@@ -1,6 +1,5 @@
 <script lang="ts">
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-  import lickAbc from "$lib/audio/melodies/lick.abc?raw";
   import type EnvelopeNode from "$lib/audio/nodes/EnvelopeNode";
   import type OscNode from "$lib/audio/nodes/OscNode";
   import type { OscWaveform } from "$lib/audio/nodes/OscNode";
@@ -41,7 +40,7 @@
     if (!active) return;
     const { osc, env } = voices[wave];
     if (!osc || !env) return;
-    new Sequencer(osc.context, osc, env).play(lickAbc);
+    new Sequencer(osc.context, osc, env).play();
   }
 </script>
 

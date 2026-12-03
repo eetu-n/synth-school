@@ -200,6 +200,14 @@ export function parseAbc(source: string): AbcTune {
                 }
             }
 
+            if (ch === "!") {
+                const decorationMatch = line.slice(i).match(/^![^!\s]+!/);
+                if (decorationMatch) {
+                    i += decorationMatch[0].length;
+                    continue;
+                }
+            }
+
             if (ch === "|") {
                 measureAccidentals.clear();
                 i++;

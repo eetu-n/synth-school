@@ -1,6 +1,5 @@
 <script lang="ts">
     import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-    import lickAbc from "$lib/audio/melodies/lick.abc?raw";
     import type EnvelopeNode from "$lib/audio/nodes/EnvelopeNode";
     import type OscNode from "$lib/audio/nodes/OscNode";
     import type { OscWaveform } from "$lib/audio/nodes/OscNode";
@@ -36,7 +35,7 @@
 
     function handleGate(active: boolean) {
         if (!active || !oscNode || !envNode) return;
-        new Sequencer(oscNode.context, oscNode, envNode).play(lickAbc);
+        new Sequencer(oscNode.context, oscNode, envNode).play();
     }
 </script>
 
