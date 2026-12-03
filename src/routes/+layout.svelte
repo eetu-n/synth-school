@@ -3,15 +3,12 @@
     import "../app.css"
     import favicon from "$lib/assets/favicon.svg";
     import AudioContextManager from "$lib/audio/framework/AudioContextManager.svelte";
-    import FaustMasterMixer from "$lib/components/audio/FaustMasterMixer.svelte";
+    import MasterMixer from "$lib/components/audio/MasterMixer.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
-    import FaustNode from '$lib/audio/framework/FaustNode';
-    import RouterNode from '$lib/audio/framework/RouterNode';
 
     import closeIcon from '$lib/assets/angle-up.svg?raw';
     import sunIcon from '$lib/assets/sun.svg?raw';
     import moonIcon from '$lib/assets/moon.svg?raw';
-    import RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
 
     let { children } = $props();
     let headerExpanded = $state(true);
@@ -58,7 +55,7 @@
                     {#if browser}
                         <AudioContextManager />
                         {#if audioState.context}
-                            <FaustMasterMixer bind:masterNode={audioState.masterNode as FaustNode} bind:preNode={audioState.preMasterNode as RouterNode} bind:destinationNode={audioState.destinationNode as RoutedAudioNode<AudioDestinationNode>} />
+                            <MasterMixer bind:masterNode={audioState.masterNode} bind:preNode={audioState.preMasterNode} bind:destinationNode={audioState.destinationNode} />
                         {/if}
                     {/if}
                 </div>

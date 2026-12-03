@@ -5,10 +5,10 @@
     import RouterNode from "$lib/audio/framework/RouterNode";
     import Frequency from "$lib/components/ui/viz/Frequency.svelte";
     import SynthExamples from "$lib/components/audio/SynthExamples.svelte";
-    import type FaustNode from "$lib/audio/framework/FaustNode";
+    import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
 
     let lineData = $state<{ f: number, value: number }[]>([]);
-    let synthNode = $state<FaustNode | null>(null);
+    let synthNode = $state<RoutedAudioNode<any> | null>(null);
 </script>
 
 <VSplitDiv {leftSide} {rightSide} audioOverlay="right" />
@@ -24,7 +24,7 @@
 {/snippet}
 
 {#snippet rightSide()}
-    <SynthExamples bind:faustNode={synthNode} />
+    <SynthExamples bind:node={synthNode} />
     <FilterDemo inputNode={synthNode} outputNode={audioState.preMasterNode as RouterNode} enableCutoff={true} enableSlope={true} enableResonance={true} bind:lineData />
     <Frequency inputNode={audioState.preMasterNode as RouterNode} {lineData} />
 {/snippet}

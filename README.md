@@ -1,13 +1,14 @@
 # Synth School
 
-An interactive web-based synthesizer education platform built with SvelteKit, Svelte 5, Faust WebAssembly DSP, and Tailwind CSS.
+An interactive web-based synthesizer education platform built with SvelteKit, Svelte 5, native Web Audio, Faust WebAssembly DSP, and Tailwind CSS.
 
 ## Architecture & Project Structure
 
-- **`src/lib/audio/`**: Core audio engine.
+- **`src/lib/audio/`**: Core audio engine (native Web Audio nodes by default, with Faust WebAssembly for specialized DSP such as aliasing demos).
   - `dsp/`: Faust DSP source scripts compiled to WebAssembly.
-  - `framework/`: Audio graph abstractions and lifecycle management (see [`src/lib/audio/framework/README.md`](src/lib/audio/framework/README.md)).
-  - `nodes/`: Custom audio graph nodes and analysis utilities (see [`src/lib/audio/nodes/README.md`](src/lib/audio/nodes/README.md)).
+  - `framework/`: Audio graph abstractions, parameter helpers, and lifecycle management (see [`src/lib/audio/framework/README.md`](src/lib/audio/framework/README.md)).
+  - `nodes/`: Native Web Audio building-block nodes and filter analysis utilities (see [`src/lib/audio/nodes/README.md`](src/lib/audio/nodes/README.md)).
+  - `melodies.ts`, `sequencer.ts`: Melody data and Web Audio timeline scheduler.
 - **`src/lib/modular/`**: Modular learning path and patch cable system (see [`src/lib/modular/README.md`](src/lib/modular/README.md)).
 - **`src/lib/curriculum/`**: Course manifests, module sequencing, and lesson metadata.
 - **`src/lib/components/`**:
