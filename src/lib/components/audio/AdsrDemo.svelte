@@ -1,6 +1,6 @@
 <script lang="ts">
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-  import { useFaustNode } from "$lib/audio/framework/useFaustNode.svelte";
+  import SubtractiveVoice from "$lib/components/audio/SubtractiveVoice.svelte";
   import Knob from "$lib/components/ui/inputs/Knob.svelte";
   import GateButton from "$lib/components/ui/inputs/GateButton.svelte";
   import AdsrVis from "$lib/components/ui/viz/AdsrVis.svelte";
@@ -20,7 +20,7 @@
     gate = $bindable(false),
     showVisualization = true,
   }: {
-    outputNode: RoutedAudioNode | null;
+    outputNode: RoutedAudioNode<any> | null;
     attack?: number;
     decay?: number;
     sustain?: number;
@@ -34,23 +34,21 @@
     gate?: boolean;
     showVisualization?: boolean;
   } = $props();
-
-  const faust = useFaustNode("subtractiveSynth", () => outputNode);
-
-  // --- Parameter Updates ---
-  $effect(() => {
-    faust.setParam("Waveform", waveSelect);
-    faust.setParam("freq", freq);
-    faust.setParam("gain", gain);
-    faust.setParam("Cutoff", cutoff);
-    faust.setParam("Resonance", resonance);
-    faust.setParam("Attack", attack);
-    faust.setParam("Decay", decay);
-    faust.setParam("Sustain", sustain);
-    faust.setParam("Release", release);
-    faust.setParam("gate", gate);
-  });
 </script>
+
+<SubtractiveVoice
+  {outputNode}
+  waveform={waveSelect}
+  {freq}
+  {gain}
+  {cutoff}
+  {resonance}
+  {attack}
+  {decay}
+  {sustain}
+  {release}
+  {gate}
+/>
 
 <div class="flex flex-col gap-6 p-6 bg-base-200 rounded-2xl shadow-xl border border-base-300 max-w-2xl mx-auto w-full">
   <!-- Envelope Section (ADSR) -->
