@@ -10,9 +10,11 @@ An interactive web-based synthesizer education platform built with SvelteKit, Sv
   - `nodes/`: Native Web Audio building-block nodes and filter analysis utilities (see [`src/lib/audio/nodes/README.md`](src/lib/audio/nodes/README.md)).
   - `abc.ts`, `melodies/`, `sequencer.ts`: ABC notation parser, `.abc` melody files, and Web Audio timeline scheduler.
 - **`src/lib/modular/`**: Modular learning path and patch cable system (see [`src/lib/modular/README.md`](src/lib/modular/README.md)).
+- **`src/lib/quiz/`**: Composable quiz logic and parameter-matching helpers (see [`src/lib/quiz/README.md`](src/lib/quiz/README.md)).
 - **`src/lib/curriculum/`**: Course manifests, module sequencing, and lesson metadata.
 - **`src/lib/components/`**:
   - `audio/`: Synthesizer demo components and instruments.
+  - `quiz/`: Composable quiz components built on `Quiz.svelte` (`MultipleChoice`, `ParameterMatchQuiz`, presets).
   - `ui/`: Reusable controls, layout containers, and visualizers (see [`src/lib/components/ui/viz/README.md`](src/lib/components/ui/viz/README.md)).
 - **`src/routes/`**: Lesson routes and interactive tutorials.
 
