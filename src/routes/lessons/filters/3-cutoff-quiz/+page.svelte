@@ -9,34 +9,48 @@
         cutoff: number;
     }
 
-    const options: QuizOption<CutoffOption>[] = [
-        { id: "low", value: { cutoff: 400 }, isCorrect: true },
-        { id: "high", value: { cutoff: 2000 }, isCorrect: false }
+    const options: QuizOption<CutoffOption>[][] = [
+        [
+            { id: "low", value: { cutoff: 400 }, isCorrect: true },
+            { id: "high", value: { cutoff: 2000 }, isCorrect: false }
+        ],
+        [
+            { id: "low", value: { cutoff: 600 }, isCorrect: true },
+            { id: "high", value: { cutoff: 1500 }, isCorrect: false }
+        ],
+        [
+            { id: "low", value: { cutoff: 800 }, isCorrect: true },
+            { id: "high", value: { cutoff: 1300 }, isCorrect: false }
+        ]
     ];
 
-    let filterNodes = $state<Record<string | number, CascadingFilterNode | null>>({
-        low: null,
-        high: null
-    });
+    let filterNodes = $state<Record<string, CascadingFilterNode | null>>(
+        Object.fromEntries(
+            options.flatMap((round, roundIndex) =>
+                round.map((option) => [`${roundIndex}:${option.id}`, null])
+            )
+        )
+    );
 </script>
 
 <MultipleChoice
     audioMode="audible"
-    question="Which filter cutoff is lower?"
+    question="Which lowpass filter has a lower cutoff?"
     {options}
 >
-    {#snippet optionView({ option, outputNode })}
+    {#snippet optionView({ option, roundIndex, outputNode })}
+        {@const nodeKey = `${roundIndex}:${option.id}`}
         <div class="flex flex-col items-center gap-2">
             <Noise
                 control="button"
-                outputNode={filterNodes[option.id]}
+                outputNode={filterNodes[nodeKey]}
             />
             <Filter
                 type="lowpass"
                 cutoff={option.value?.cutoff ?? 1000}
                 q={1}
                 slope={1}
-                bind:node={filterNodes[option.id]}
+                bind:node={filterNodes[nodeKey]}
                 {outputNode}
             />
         </div>

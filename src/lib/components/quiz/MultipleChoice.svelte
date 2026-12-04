@@ -6,15 +6,19 @@
     import type { QuizOption } from "$lib/quiz/types";
 
     type AudioOverlayMode = "neither" | "left" | "right" | "both" | "none" | boolean;
+    type QuestionContent = string | Snippet;
 
     interface MultipleChoiceOption<TValue> extends QuizOption<TValue> {
         content?: string | Snippet;
     }
 
+    type OptionsInput<TValue> = MultipleChoiceOption<TValue>[] | MultipleChoiceOption<TValue>[][];
+
     interface OptionViewContext<TValue> {
         option: MultipleChoiceOption<TValue>;
         label: string;
         index: number;
+        roundIndex: number;
         outputNode: RoutedAudioNode<any> | null;
         isSelected: boolean;
         isSubmitted: boolean;
@@ -22,8 +26,8 @@
     }
 
     interface Props {
-        question: string | Snippet;
-        options: MultipleChoiceOption<T>[];
+        question: QuestionContent | QuestionContent[];
+        options: OptionsInput<T>;
         optionView?: Snippet<[OptionViewContext<T>]>;
         audioMode?: "none" | "audible" | "silent";
         audioOverlay?: AudioOverlayMode;
@@ -32,6 +36,14 @@
         next?: string | null;
         onCorrect?: () => void;
         onIncorrect?: (selected: MultipleChoiceOption<T>) => void;
+    }
+
+    // Normalize flat Option[] or nested Option[][] into Option[][] so multi-round state handles both uniformly
+    function normalizeRounds<TValue>(input: OptionsInput<TValue>): MultipleChoiceOption<TValue>[][] {
+        if (input.length === 0) return [[]];
+        return Array.isArray(input[0])
+            ? (input as MultipleChoiceOption<TValue>[][])
+            : [input as MultipleChoiceOption<TValue>[]];
     }
 
     let {
@@ -47,16 +59,39 @@
         onIncorrect
     }: Props = $props();
 
+    const rounds = $derived(normalizeRounds(options));
+    const totalRounds = $derived(rounds.length);
+
+    let currentRound = $state(0);
+    let allCompleted = $state(false);
     let orderedIds = $state<Array<string | number>>([]);
     let selectedId = $state<string | number | null>(null);
     let isSubmitted = $state(false);
     let isCorrectAnswer = $state(false);
 
-    const optionKey = $derived(options.map((o) => o.id).join("\0"));
+    const quizKey = $derived(
+        rounds.map((r) => r.map((o) => o.id).join("\0")).join("\n")
+    );
 
     $effect(() => {
-        void optionKey;
-        const ids = untrack(() => options.map((o) => o.id));
+        void quizKey;
+        currentRound = 0;
+        allCompleted = false;
+    });
+
+    const currentOptions = $derived(rounds[currentRound] ?? []);
+    const hasMoreRounds = $derived(currentRound < totalRounds - 1);
+    const currentQuestion = $derived(
+        Array.isArray(question)
+            ? (question[currentRound] ?? question[question.length - 1] ?? "")
+            : question
+    );
+    // Prefix currentRound so consecutive rounds that reuse option IDs still trigger state reset and reshuffle
+    const roundKey = $derived(`${currentRound}:${currentOptions.map((o) => o.id).join("\0")}`);
+
+    $effect(() => {
+        void roundKey;
+        const ids = untrack(() => currentOptions.map((o) => o.id));
         orderedIds = shuffleAnswers ? shuffleItems(ids) : ids;
         selectedId = null;
         isSubmitted = false;
@@ -64,8 +99,8 @@
     });
 
     const displayOptions = $derived.by(() => {
-        if (orderedIds.length === 0) return options;
-        const byId = new Map(options.map((o) => [o.id, o]));
+        if (orderedIds.length === 0) return currentOptions;
+        const byId = new Map(currentOptions.map((o) => [o.id, o]));
         return orderedIds
             .map((id) => byId.get(id))
             .filter((o): o is MultipleChoiceOption<T> => o !== undefined);
@@ -79,10 +114,13 @@
     function submit() {
         if (selectedId === null) return;
         isSubmitted = true;
-        const selectedOption = options.find((o) => o.id === selectedId);
+        const selectedOption = currentOptions.find((o) => o.id === selectedId);
         if (selectedOption?.isCorrect) {
             isCorrectAnswer = true;
-            onCorrect?.();
+            if (!hasMoreRounds) {
+                allCompleted = true;
+                onCorrect?.();
+            }
         } else if (selectedOption) {
             isCorrectAnswer = false;
             onIncorrect?.(selectedOption);
@@ -93,6 +131,11 @@
         selectedId = null;
         isSubmitted = false;
         isCorrectAnswer = false;
+    }
+
+    function nextRound() {
+        if (!hasMoreRounds) return;
+        currentRound += 1;
     }
 </script>
 
@@ -117,7 +160,8 @@
 {#snippet renderBody(ctx: { outputNode: RoutedAudioNode<any> | null; silentOutputNode: RoutedAudioNode<any> | null })}
     {@const cardOutputNode = audioMode === "silent" ? ctx.silentOutputNode : ctx.outputNode}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 flex-grow overflow-y-auto pr-2">
-        {#each displayOptions as option, index (option.id)}
+        <!-- Key by currentRound so child audio components inside optionView unmount cleanly between rounds -->
+        {#each displayOptions as option, index (`${currentRound}:${option.id}`)}
             {@const label = option.label ?? optionLabel(index)}
             {@const isSelected = selectedId === option.id}
             {@const isCorrect = isSubmitted && Boolean(option.isCorrect)}
@@ -150,6 +194,7 @@
                             option,
                             label,
                             index,
+                            roundIndex: currentRound,
                             outputNode: cardOutputNode,
                             isSelected,
                             isSubmitted,
@@ -189,32 +234,43 @@
 
 {#snippet renderActions()}
     <div class="flex items-center gap-4">
-        {#if isSubmitted && !isCorrectAnswer}
+        {#if isSubmitted && isCorrectAnswer && hasMoreRounds}
             <button
                 type="button"
-                onclick={reset}
-                class="btn border-2 border-border px-6 md:px-8 py-3 rounded-xl font-bold hover:bg-base-200 transition-all hover:shadow-md active:scale-95 text-sm md:text-base whitespace-nowrap"
+                onclick={nextRound}
+                class="px-8 md:px-12 py-3 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary-variant hover:shadow-xl transition-all active:scale-95 text-base md:text-lg whitespace-nowrap"
             >
-                Try Again
+                Next Question
+            </button>
+        {:else}
+            {#if isSubmitted && !isCorrectAnswer}
+                <button
+                    type="button"
+                    onclick={reset}
+                    class="btn border-2 border-border px-6 md:px-8 py-3 rounded-xl font-bold hover:bg-base-200 transition-all hover:shadow-md active:scale-95 text-sm md:text-base whitespace-nowrap"
+                >
+                    Try Again
+                </button>
+            {/if}
+
+            <button
+                type="button"
+                onclick={submit}
+                disabled={selectedId === null || isSubmitted}
+                class="px-8 md:px-12 py-3 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary-variant hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 text-base md:text-lg whitespace-nowrap"
+            >
+                Check Answer
             </button>
         {/if}
-
-        <button
-            type="button"
-            onclick={submit}
-            disabled={selectedId === null || isSubmitted}
-            class="px-8 md:px-12 py-3 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary-variant hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 text-base md:text-lg whitespace-nowrap"
-        >
-            Check Answer
-        </button>
     </div>
 {/snippet}
 
 <Quiz
-    {question}
+    question={currentQuestion}
+    leftHeading={totalRounds > 1 ? `Question ${currentRound + 1} / ${totalRounds}` : "Knowledge Check"}
     {audioMode}
     {audioOverlay}
-    passed={isCorrectAnswer}
+    passed={allCompleted}
     {prev}
     {next}
     body={renderBody}

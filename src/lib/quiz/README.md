@@ -7,6 +7,6 @@ Composable quiz logic and Svelte components sharing a single parent shell ([`Qui
 
 UI components in `src/lib/components/quiz/`:
 - `Quiz.svelte`: Shared two-pane quiz shell handling `AudioOverlay`, silent-sink vs. audible routing, feedback placement, and `next` gating.
-- `MultipleChoice.svelte`: Composes `Quiz.svelte` for text/chart options as well as audible and silent-analyzer comparisons.
+- `MultipleChoice.svelte`: Composes `Quiz.svelte` for single or multi-question (`QuizOption[][]`) text/chart, audible, and silent-analyzer comparisons.
 - `ParameterMatchQuiz.svelte`: Composes `Quiz.svelte` for tolerance-based parameter matching.
 - `SignalCompareQuiz.svelte`, `SynthMatchQuiz.svelte`: Lesson presets over `MultipleChoice.svelte` and `ParameterMatchQuiz.svelte`.
