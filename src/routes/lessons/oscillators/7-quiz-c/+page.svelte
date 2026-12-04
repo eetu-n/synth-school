@@ -1,5 +1,5 @@
 <script lang="ts">
-    import SignalCompareQuiz from "$lib/components/ui/layout/SignalCompareQuiz.svelte";
+    import SignalCompareQuiz from "$lib/components/quiz/SignalCompareQuiz.svelte";
 
     const fa = (t: number) => Math.abs(2 * (t * 2 - Math.floor(t * 2 + 0.5))) - 0.5;
     const fb = (t: number) => Math.cos(2 * Math.PI * 2 * t) >= 0 ? -0.5 : 0.5;

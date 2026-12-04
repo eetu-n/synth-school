@@ -1,5 +1,5 @@
 <script lang="ts">
-    import MultipleChoice from "$lib/components/ui/layout/MultipleChoice.svelte";
+    import MultipleChoice from "$lib/components/quiz/MultipleChoice.svelte";
     import Chart from "$lib/components/ui/viz/Chart.svelte";
 
     interface Props {

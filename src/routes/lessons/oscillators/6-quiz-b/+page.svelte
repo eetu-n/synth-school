@@ -1,5 +1,5 @@
 <script lang="ts">
-    import SignalCompareQuiz from "$lib/components/ui/layout/SignalCompareQuiz.svelte";
+    import SignalCompareQuiz from "$lib/components/quiz/SignalCompareQuiz.svelte";
 
     const fa = (t: number) => Math.sin(2 * Math.PI * 2 * t);
     const fb = (t: number) => Math.sin(2 * Math.PI * 2 * t) * -1;
