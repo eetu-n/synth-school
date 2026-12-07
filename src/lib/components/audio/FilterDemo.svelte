@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getAudioContext } from "$lib/audio/framework/audioContextManager";
+  import { useAudioNode } from "$lib/audio/framework/useAudioNode.svelte";
   import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
   import Knob from "$lib/components/ui/inputs/Knob.svelte";
   import Radio from "$lib/components/ui/inputs/Radio.svelte";
@@ -17,8 +17,8 @@
     showBands = false,
     bandRegions = $bindable<BandRegion[]>([]),
   }: {
-    inputNode?: RoutedAudioNode<any> | null;
-    outputNode?: RoutedAudioNode<any> | null;
+    inputNode?: RoutedAudioNode | null;
+    outputNode?: RoutedAudioNode | null;
     filterNode?: CascadingFilterNode | null;
     lineData?: { f: number; value: number }[];
     enableCutoff?: boolean;
@@ -43,56 +43,24 @@
       : [];
   });
 
-  // — Audio node lifecycle —
-  $effect(() => {
-    let active = true;
-    let filter: CascadingFilterNode | null = null;
-
-    (async () => {
-      const ctx = await getAudioContext();
-      if (!active) return;
-
-      filter = new CascadingFilterNode("filterDemo", ctx);
-      filterNode = filter;
-    })();
-
-    return () => {
-      active = false;
-      if (filter) {
-        filter.destroy();
-        filterNode = null;
-      }
-    };
-  });
-
-  // — Dynamic node routing —
-  $effect(() => {
-    if (filterNode && inputNode) {
-      const src = inputNode;
-      const dst = filterNode;
-      src.connect(dst);
-      return () => {
-        src.disconnect(dst);
-      };
+  const audio = useAudioNode(
+    (ctx) => new CascadingFilterNode("filterDemo", ctx, slopeSelect),
+    {
+      inputNode: () => inputNode,
+      outputNode: () => outputNode,
     }
-  });
+  );
 
   $effect(() => {
-    if (filterNode && outputNode) {
-      const src = filterNode;
-      const dst = outputNode;
-      src.connect(dst);
-      return () => {
-        src.disconnect(dst);
-      };
-    }
+    filterNode = audio.current;
   });
 
   // — Sync filter params whenever UI state changes —
   $effect(() => {
-    if (!filterNode) return;
-    filterNode.setParams({ cutoff: cutoffFreq, q: qValue, type: filtSelect, slope: slopeSelect });
-    lineData = filterNode.getLineData();
+    const filter = audio.current;
+    if (!filter) return;
+    filter.setParams({ cutoff: cutoffFreq, q: qValue, type: filtSelect, slope: slopeSelect });
+    lineData = filter.getLineData();
   });
 </script>
 

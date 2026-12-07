@@ -70,6 +70,8 @@ export class FilterResponseAnalyzer {
         q: number,
         slope: number
     ): BandRegion[] {
+        if (slope <= 0) return [];
+
         switch (type) {
             case "lowpass": {
                 const stopF = cutoff * Math.pow(2, 2 / slope);

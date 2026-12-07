@@ -18,10 +18,10 @@
 
   let {
     outputNode = null,
-    node = $bindable<RoutedAudioNode<any> | null>(null),
+    node = $bindable<RoutedAudioNode | null>(null),
   }: {
-    outputNode?: RoutedAudioNode<any> | null;
-    node?: RoutedAudioNode<any> | null;
+    outputNode?: RoutedAudioNode | null;
+    node?: RoutedAudioNode | null;
   } = $props();
 
   let mixerNode = $state<VcaNode | null>(null);
@@ -32,15 +32,24 @@
     sine: { osc: null, env: null },
   });
 
+  function createVoiceSequencer(voice: { osc: OscNode | null; env: EnvelopeNode | null }): Sequencer | null {
+    return voice.osc && voice.env ? new Sequencer(voice.osc.context, voice.osc, voice.env) : null;
+  }
+
+  const sequencers = $derived<Record<OscWaveform, Sequencer | null>>({
+    sawtooth: createVoiceSequencer(voices.sawtooth),
+    square: createVoiceSequencer(voices.square),
+    triangle: createVoiceSequencer(voices.triangle),
+    sine: createVoiceSequencer(voices.sine),
+  });
+
   $effect(() => {
     node = mixerNode;
   });
 
   function handleGate(wave: OscWaveform, active: boolean) {
     if (!active) return;
-    const { osc, env } = voices[wave];
-    if (!osc || !env) return;
-    new Sequencer(osc.context, osc, env).play();
+    sequencers[wave]?.play();
   }
 </script>
 

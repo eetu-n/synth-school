@@ -25,6 +25,8 @@ export function setSmoothParam(
     param.cancelScheduledValues(now);
     if (timeConstant <= 0) {
         param.setValueAtTime(value, now);
+        // Update the main-thread intrinsic value synchronously so immediate reads (e.g. getFrequencyResponse) reflect the change.
+        param.value = value;
     } else {
         param.setTargetAtTime(value, now, timeConstant);
     }

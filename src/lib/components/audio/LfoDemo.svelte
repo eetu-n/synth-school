@@ -12,7 +12,7 @@
 
     let {
         outputNode = null,
-        node = $bindable<RoutedAudioNode<any> | null>(null),
+        node = $bindable<RoutedAudioNode | null>(null),
         rate = $bindable(5),
         depth = $bindable(50),
         shape = "sine",
@@ -20,8 +20,8 @@
         slope = 1,
         buttonLabel = "Play"
     }: {
-        outputNode?: RoutedAudioNode<any> | null;
-        node?: RoutedAudioNode<any> | null;
+        outputNode?: RoutedAudioNode | null;
+        node?: RoutedAudioNode | null;
         rate?: number;
         depth?: number;
         shape?: OscWaveform;
@@ -32,10 +32,13 @@
 
     let oscNode = $state<OscNode | null>(null);
     let envNode = $state<EnvelopeNode | null>(null);
+    const sequencer = $derived(
+        oscNode && envNode ? new Sequencer(oscNode.context, oscNode, envNode) : null
+    );
 
     function handleGate(active: boolean) {
-        if (!active || !oscNode || !envNode) return;
-        new Sequencer(oscNode.context, oscNode, envNode).play();
+        if (!active) return;
+        sequencer?.play();
     }
 </script>
 
