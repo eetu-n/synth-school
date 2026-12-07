@@ -14,16 +14,15 @@
   let {
     outputNode,
     waveType,
-    showOddOnlyLabel = false,
   }: {
-    outputNode: RoutedAudioNode<any> | null;
+    outputNode: RoutedAudioNode | null;
     waveType: AdditiveWaveType;
-    showOddOnlyLabel?: boolean;
   } = $props();
 
   let harmonicsEnd = $state(1);
   let isPlaying = $state(false);
   let vcaNode = $state<VcaNode | null>(null);
+  let showOddOnlyLabel = $derived(waveType === "square" || waveType === "triangle");
 
   let periodicWave = $derived(
     audioState.context
