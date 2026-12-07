@@ -72,13 +72,8 @@ export default class LfoNode extends AutomationNode<GainNode> {
     }
 
     setRate(freq: number, smooth = true): void {
-        if (smooth) {
-            setSmoothParam(this.oscNode.frequency, freq, this.context);
-        } else {
-            const now = this.context.currentTime;
-            this.oscNode.frequency.cancelScheduledValues(now);
-            this.oscNode.frequency.setValueAtTime(freq, now);
-        }
+        if (!this.audioNode) return;
+        setSmoothParam(this.oscNode.frequency, freq, this.context, smooth);
     }
 
     override destroy(): void {

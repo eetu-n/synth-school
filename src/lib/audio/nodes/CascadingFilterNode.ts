@@ -130,13 +130,8 @@ export default class CascadingFilterNode extends RoutedAudioNode<AudioNode> {
     const stageDivisor = Math.max(1, this.slopeSelect);
 
     this.filterNodes.forEach(fn => {
-      if (smooth) {
-        setSmoothParam(fn.frequency, this.cutoffFreq, this.context);
-        setSmoothParam(fn.Q, this.qValue / stageDivisor, this.context);
-      } else {
-        fn.frequency.value = this.cutoffFreq;
-        fn.Q.value = this.qValue / stageDivisor;
-      }
+      setSmoothParam(fn.frequency, this.cutoffFreq, this.context, smooth);
+      setSmoothParam(fn.Q, this.qValue / stageDivisor, this.context, smooth);
       fn.type = typeStr;
     });
   }

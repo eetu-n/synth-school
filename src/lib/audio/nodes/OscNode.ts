@@ -55,13 +55,7 @@ export default class OscNode extends RoutedAudioNode<OscillatorNode> {
      */
     setFrequency(freq: number, smooth = true): void {
         if (!this.audioNode) return;
-        if (smooth) {
-            setSmoothParam(this.audioNode.frequency, freq, this.context);
-        } else {
-            const now = this.context.currentTime;
-            this.audioNode.frequency.cancelScheduledValues(now);
-            this.audioNode.frequency.setValueAtTime(freq, now);
-        }
+        setSmoothParam(this.audioNode.frequency, freq, this.context, smooth);
     }
 
     /**
@@ -85,13 +79,7 @@ export default class OscNode extends RoutedAudioNode<OscillatorNode> {
      */
     setDetune(cents: number, smooth = true): void {
         if (!this.audioNode) return;
-        if (smooth) {
-            setSmoothParam(this.audioNode.detune, cents, this.context);
-        } else {
-            const now = this.context.currentTime;
-            this.audioNode.detune.cancelScheduledValues(now);
-            this.audioNode.detune.setValueAtTime(cents, now);
-        }
+        setSmoothParam(this.audioNode.detune, cents, this.context, smooth);
     }
 
     /**

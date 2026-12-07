@@ -33,12 +33,6 @@ export default class VcaNode extends RoutedAudioNode<GainNode> {
      */
     setGain(value: number, smooth = true): void {
         if (!this.audioNode) return;
-        if (smooth) {
-            setSmoothParam(this.audioNode.gain, value, this.context);
-        } else {
-            const now = this.context.currentTime;
-            this.audioNode.gain.cancelScheduledValues(now);
-            this.audioNode.gain.setValueAtTime(value, now);
-        }
+        setSmoothParam(this.audioNode.gain, value, this.context, smooth);
     }
 }
