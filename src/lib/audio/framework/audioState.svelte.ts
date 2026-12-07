@@ -6,12 +6,16 @@ export const audioState = $state({
     destinationNode: null as RoutedAudioNode<AudioDestinationNode> | null,
     masterNode: null as RoutedAudioNode<GainNode> | null,
     preMasterNode: null as RouterNode | null,
+    masterGain: 0.9,
+    masterMuted: false,
+    isStarting: false,
+    error: null as string | null,
     loadingCount: 0
 });
 
 export const audioLoadingState = {
     get isLoading() {
-        return audioState.loadingCount > 0;
+        return audioState.isStarting || audioState.loadingCount > 0;
     },
     increment() {
         audioState.loadingCount++;

@@ -55,7 +55,7 @@
                     {#if browser}
                         <AudioContextManager />
                         {#if audioState.context}
-                            <MasterMixer bind:masterNode={audioState.masterNode} bind:preNode={audioState.preMasterNode} bind:destinationNode={audioState.destinationNode} />
+                            <MasterMixer />
                         {/if}
                     {/if}
                 </div>

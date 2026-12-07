@@ -1,36 +1,13 @@
 <script lang="ts">
     import { audioState, audioLoadingState } from '$lib/audio/framework/audioState.svelte';
-    import { startAudioContext, getAudioContext } from '$lib/audio/framework/audioContextManager';
+    import { startAudio } from '$lib/audio/framework/audioContextManager';
     import { fade } from 'svelte/transition';
 
     let { children } = $props();
 
-    let internalLoading = $state(false);
-    let error = $state<string | null>(null);
-
-    // Consider both the internal context creation and any pending nodes
-    let loading = $derived(internalLoading || audioLoadingState.isLoading);
-
     // isReady determines when to HIDE the overlay.
     // It requires a context, a master node, AND that nothing is currently loading.
-    const isReady = $derived(audioState.context != null && audioState.masterNode != null && !loading);
-
-    async function handleStart() {
-        if (internalLoading) return;
-
-        internalLoading = true;
-        error = null;
-
-        startAudioContext();
-
-        try {
-            await getAudioContext();
-        } catch (e: any) {
-            error = e.message;
-        } finally {
-            internalLoading = false;
-        }
-    }
+    const isReady = $derived(audioState.context != null && audioState.masterNode != null && !audioLoadingState.isLoading);
 </script>
 
 <div class="relative w-full h-full min-h-[200px] flex flex-col overflow-hidden">
@@ -57,11 +34,11 @@
                 <h3 class="text-white font-bold text-xl mb-2 tracking-tight">Audio Inactive</h3>
 
                 <button 
-                    onclick={handleStart}
-                    disabled={loading}
+                    onclick={startAudio}
+                    disabled={audioLoadingState.isLoading}
                     class="w-full bg-primary hover:bg-primary-variant disabled:bg-gray-600 text-white font-bold py-3 px-6 rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg flex items-center justify-center gap-2"
                 >
-                    {#if loading}
+                    {#if audioLoadingState.isLoading}
                         <div class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
                         <span>Starting...</span>
                     {:else}
@@ -72,8 +49,8 @@
                     {/if}
                 </button>
 
-                {#if error}
-                    <p class="text-red-400 text-xs mt-4 font-medium">{error}</p>
+                {#if audioState.error}
+                    <p class="text-red-400 text-xs mt-4 font-medium">{audioState.error}</p>
                 {/if}
             </div>
         </div>

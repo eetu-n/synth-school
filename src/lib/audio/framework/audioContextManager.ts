@@ -1,20 +1,67 @@
+import RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
+import RouterNode from '$lib/audio/framework/RouterNode';
 import { audioState } from './audioState.svelte';
 
 let audioContext: AudioContext | null = null;
+let stateChangeListener: (() => void) | null = null;
+let promiseSettled = false;
 
 let resolveAudioContext: (value: AudioContext) => void;
-let rejectAudioContext: (reason?: any) => void;
+let rejectAudioContext: (reason?: unknown) => void;
 let audioContextPromise: Promise<AudioContext>;
 
 function createNewPromise() {
+    promiseSettled = false;
     audioContextPromise = new Promise<AudioContext>((resolve, reject) => {
-        resolveAudioContext = resolve;
-        rejectAudioContext = reject;
+        resolveAudioContext = (value: AudioContext) => {
+            promiseSettled = true;
+            resolve(value);
+        };
+        rejectAudioContext = (reason?: unknown) => {
+            promiseSettled = true;
+            reject(reason);
+        };
     });
 }
 
 // Initial promise
 createNewPromise();
+
+function removeStateChangeListener(ctx: AudioContext | null) {
+    if (ctx && stateChangeListener) {
+        ctx.removeEventListener('statechange', stateChangeListener);
+    }
+    stateChangeListener = null;
+}
+
+function createMasterBus(context: AudioContext) {
+    const gainNode = context.createGain();
+    gainNode.gain.setValueAtTime(
+        audioState.masterMuted ? 0 : audioState.masterGain,
+        context.currentTime
+    );
+
+    const preMaster = new RouterNode('pre_master_router', context);
+    const master = new RoutedAudioNode('master_mixer', context, gainNode);
+    const destination = new RoutedAudioNode('destination', context, context.destination);
+
+    preMaster.connect(master);
+    master.connect(destination);
+
+    audioState.preMasterNode = preMaster;
+    audioState.masterNode = master;
+    audioState.destinationNode = destination;
+}
+
+function destroyMasterBus() {
+    audioState.preMasterNode?.destroy();
+    audioState.masterNode?.destroy();
+    audioState.destinationNode?.destroy();
+
+    audioState.preMasterNode = null;
+    audioState.masterNode = null;
+    audioState.destinationNode = null;
+}
 
 /**
  * Returns a promise that resolves when the shared `AudioContext` is running.
@@ -24,60 +71,106 @@ export function getAudioContext(): Promise<AudioContext> {
 }
 
 /**
- * Creates or resumes the shared `AudioContext` and updates `audioState`.
+ * Creates or resumes the shared `AudioContext`, initializes the master bus, and updates `audioState`.
  */
 export function startAudioContext(): AudioContext {
     if (audioContext && audioContext.state === 'running') {
-        resolveAudioContext(audioContext);
+        if (!promiseSettled) {
+            resolveAudioContext(audioContext);
+        }
         return audioContext;
     }
 
     if (!audioContext || audioContext.state === 'closed') {
-        audioContext = new AudioContext();
-        audioState.context = audioContext;
-        
-        // Capture the current resolve/reject for this specific context
-        const currentResolve = resolveAudioContext;
-        const currentReject = rejectAudioContext;
-
-        const handleStateChange = () => {
-            if (audioContext?.state === 'running') {
-                currentResolve(audioContext);
-                audioContext.removeEventListener('statechange', handleStateChange);
-            }
-        };
-
-        audioContext.addEventListener('statechange', handleStateChange);
-
-        // If it's already running for some reason, resolve immediately
-        if (audioContext.state === 'running') {
-            currentResolve(audioContext);
+        if (promiseSettled) {
+            createNewPromise();
         }
+        audioContext = new AudioContext();
+        createMasterBus(audioContext);
+        audioState.context = audioContext;
+
+        if (audioContext.state === 'running') {
+            resolveAudioContext(audioContext);
+            return audioContext;
+        }
+    } else if (promiseSettled) {
+        createNewPromise();
     }
 
-    if (audioContext.state === 'suspended') {
-        audioContext.resume().catch((err) => {
-            rejectAudioContext(err);
-        });
+    const ctx = audioContext;
+    const currentResolve = resolveAudioContext;
+    const currentReject = rejectAudioContext;
+
+    removeStateChangeListener(ctx);
+    stateChangeListener = () => {
+        if (ctx === audioContext && ctx.state === 'running') {
+            removeStateChangeListener(ctx);
+            currentResolve(ctx);
+        }
+    };
+    ctx.addEventListener('statechange', stateChangeListener);
+
+    if (ctx.state === 'suspended') {
+        ctx.resume()
+            .then(() => {
+                if (ctx === audioContext && ctx.state === 'running') {
+                    removeStateChangeListener(ctx);
+                    currentResolve(ctx);
+                }
+            })
+            .catch((err) => {
+                if (ctx === audioContext) {
+                    removeStateChangeListener(ctx);
+                    currentReject(err);
+                }
+            });
     }
 
-    return audioContext;
+    return ctx;
 }
 
 /**
- * Closes the active `AudioContext`, clears `audioState`, and resets the context promise.
+ * Starts or resumes the shared `AudioContext` while managing `audioState.isStarting` and `audioState.error`.
  */
-export function closeAudioContext() {
+export async function startAudio(): Promise<AudioContext | null> {
+    if (audioState.isStarting) {
+        try {
+            return await getAudioContext();
+        } catch {
+            return null;
+        }
+    }
+
+    audioState.isStarting = true;
+    audioState.error = null;
+
+    startAudioContext();
+
+    try {
+        return await getAudioContext();
+    } catch (e: unknown) {
+        audioState.error = e instanceof Error ? e.message : String(e);
+        return null;
+    } finally {
+        audioState.isStarting = false;
+    }
+}
+
+/**
+ * Closes the active `AudioContext`, tears down the master bus, clears `audioState`, and resets the context promise.
+ */
+export function closeAudioContext(): void {
     if (!audioContext || audioContext.state === 'closed') return;
-    
+
     const contextToClose = audioContext;
+    removeStateChangeListener(contextToClose);
     audioContext = null;
-    
-    // Clear all state
+
+    destroyMasterBus();
+
     audioState.context = null;
-    audioState.masterNode = null;
-    audioState.preMasterNode = null;
-    audioState.destinationNode = null;
+    audioState.isStarting = false;
+    audioState.error = null;
 
     // Reset promise for the next start IMMEDIATELY and SYNCHRONOUSLY
     createNewPromise();
