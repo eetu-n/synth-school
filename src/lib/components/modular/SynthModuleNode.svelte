@@ -1,17 +1,18 @@
-<script module lang="ts">
-  export const DESKTOP_CARD_MIN_WIDTH = 325;
-  export const MOBILE_CARD_MIN_WIDTH = 260;
-  export const MOBILE_HANDLE_OFFSET_X = 48;
-</script>
-
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
+  import {
+    DESKTOP_CARD_WIDTH,
+    MOBILE_CARD_WIDTH,
+    MOBILE_HANDLE_OFFSET_X
+  } from '$lib/modular/geometry';
   import type {
     LayoutedModuleNode,
     NodeMeasurements,
     RackAxis
   } from '$lib/modular/types';
   import TsJack from './TsJack.svelte';
+
+  const PLATFORM_INSET_X = 22; // mx-5 (20px) + border-x-2 (2px)
 
   const OPEN_UNLATCH_MS = 300;
   const OPEN_PAUSE_MS = 200;
@@ -163,7 +164,6 @@
       typeof platformEl.animate !== 'function'
     ) {
       animState = 'idle';
-      measure();
       return;
     }
 
@@ -190,7 +190,6 @@
       if (runId !== animRunId) return;
       animState = 'idle';
       cancelActiveAnimations();
-      measure();
     };
   }
 
@@ -221,32 +220,31 @@
   }
 
   $effect(() => {
-    node.position.x;
-    node.position.y;
-    axis;
+    const el = nodeEl;
+    const chassis = chassisEl;
+    const platform = platformEl;
+    if (!el) return;
 
-    untrack(() => {
-      measure();
-    });
-
-    if (!nodeEl) return;
     const observer = new ResizeObserver(() => {
       measure();
     });
-    observer.observe(nodeEl);
-    if (chassisEl) observer.observe(chassisEl);
-    if (platformEl) observer.observe(platformEl);
+    observer.observe(el);
+    if (chassis) observer.observe(chassis);
+    if (platform) observer.observe(platform);
     return () => observer.disconnect();
   });
 
   $effect(() => {
-    unlocked;
-    animState;
-    axis;
+    const vertical = axis === 'y';
+    let shouldTrackFrames = false;
+    if (vertical) {
+      void unlocked;
+      shouldTrackFrames = animState !== 'idle';
+    }
 
     untrack(() => measure());
 
-    if (animState === 'idle') return;
+    if (!shouldTrackFrames) return;
     let rafId = 0;
     const tick = () => {
       measure();
@@ -271,7 +269,7 @@
 <div
   bind:this={nodeEl}
   class="relative select-none flex flex-col pointer-events-none"
-  style:width="{isVertical ? MOBILE_CARD_MIN_WIDTH : DESKTOP_CARD_MIN_WIDTH}px"
+  style:width="{isVertical ? MOBILE_CARD_WIDTH : DESKTOP_CARD_WIDTH}px"
 >
   <div
     bind:this={chassisEl}
@@ -346,7 +344,7 @@
 
       {#if isVertical}
         {@render inputJack(
-          `left: ${MOBILE_HANDLE_OFFSET_X - 22}px; bottom: -2px; transform: translate(-100%, 50%) rotate(-90deg); transform-origin: 100% 50%;`,
+          `left: ${MOBILE_HANDLE_OFFSET_X - PLATFORM_INSET_X}px; bottom: -2px; transform: translate(-100%, 50%) rotate(-90deg); transform-origin: 100% 50%;`,
           ''
         )}
       {/if}

@@ -1,8 +1,6 @@
-<script module lang="ts">
-  export const JACK_LENGTH = 25;
-</script>
-
 <script lang="ts">
+  import { JACK_LENGTH } from '$lib/modular/geometry';
+
   let {
     showHalo = false,
     class: className = ''
@@ -42,7 +40,7 @@
 <svg
   {width}
   {height}
-  viewBox="0 -22.5 25 45"
+  viewBox="0 {-height / 2} {width} {height}"
   fill="none"
   xmlns="http://www.w3.org/2000/svg"
   overflow="visible"

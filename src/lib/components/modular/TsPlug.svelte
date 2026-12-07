@@ -1,11 +1,8 @@
 <svelte:options namespace="svg" />
 
-<script module lang="ts">
-  export const PLUG_LENGTH = 94;
-  export const PLUG_SHAFT_LENGTH = 40;
-</script>
-
 <script lang="ts">
+  import { PLUG_LENGTH, PLUG_SHAFT_LENGTH } from '$lib/modular/geometry';
+
   let {
     color = 'var(--color-primary)',
     insertion = 0,
@@ -60,7 +57,7 @@
       <g transform="translate({slideX}, 0)">
         <!-- Rubber strain relief boot (cable entry) -->
         <rect
-          x="-94"
+          x={-PLUG_LENGTH}
           y="-6"
           width="6"
           height="12"
@@ -117,7 +114,7 @@
 
         <!-- Metal sleeve (shaft) -->
         <rect
-          x="-40"
+          x={-PLUG_SHAFT_LENGTH}
           y="-7"
           width="20"
           height="14"

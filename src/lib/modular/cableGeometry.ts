@@ -1,4 +1,4 @@
-import { PLUG_LENGTH, PLUG_SHAFT_LENGTH } from '$lib/components/modular/TsPlug.svelte';
+import { PLUG_LENGTH, PLUG_SHAFT_LENGTH } from './geometry';
 import type { PlugPose, Port, Vec2 } from './types';
 
 export interface CableCurve {

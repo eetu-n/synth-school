@@ -1,6 +1,5 @@
 import type { Port, Vec2 } from './types';
-import { JACK_LENGTH } from '$lib/components/modular/TsJack.svelte';
-import { PLUG_SHAFT_LENGTH } from '$lib/components/modular/TsPlug.svelte';
+import { JACK_LENGTH, PLUG_SHAFT_LENGTH } from './geometry';
 
 export interface SnapResult {
   dist: number;

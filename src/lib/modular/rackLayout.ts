@@ -6,12 +6,12 @@ import type {
   RackAxis,
   Vec2
 } from './types';
-import { JACK_LENGTH } from '$lib/components/modular/TsJack.svelte';
 import {
-  DESKTOP_CARD_MIN_WIDTH,
-  MOBILE_CARD_MIN_WIDTH,
+  DESKTOP_CARD_WIDTH,
+  JACK_LENGTH,
+  MOBILE_CARD_WIDTH,
   MOBILE_HANDLE_OFFSET_X
-} from '$lib/components/modular/SynthModuleNode.svelte';
+} from './geometry';
 
 const DESKTOP_PHASE_SPACING = 700;
 const DESKTOP_SIBLING_SPACING = 275;
@@ -46,7 +46,7 @@ export function computeNodePorts(
 ): NodePorts {
   if (axis === 'y') {
     const bottomOffset = measured ? measured.platformBottom : CARD_CENTER_Y_OFFSET * 2;
-    const width = measured?.width ?? MOBILE_CARD_MIN_WIDTH;
+    const width = measured?.width ?? MOBILE_CARD_WIDTH;
     const startX = position.x + MOBILE_HANDLE_OFFSET_X;
     const endX = position.x + width - MOBILE_HANDLE_OFFSET_X;
     const outputs = Array.from({ length: outputCount }, (_, i) => ({
@@ -69,7 +69,7 @@ export function computeNodePorts(
     };
   }
 
-  const width = measured?.width ?? DESKTOP_CARD_MIN_WIDTH;
+  const width = measured?.width ?? DESKTOP_CARD_WIDTH;
   const chassisHeight = measured?.chassisHeight ?? CARD_CENTER_Y_OFFSET * 2;
   const centerY = position.y + chassisHeight / 2;
   const spacing =
