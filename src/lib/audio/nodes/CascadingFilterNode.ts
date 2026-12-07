@@ -64,18 +64,21 @@ export default class CascadingFilterNode extends RoutedAudioNode<AudioNode> {
     return this.filterNodes.map(fn => fn.Q);
   }
 
-  override connectFrom(inputNode: RoutedAudioNode<any>) {
+  override connectFrom(inputNode: RoutedAudioNode): boolean {
     if (!inputNode.audioNode) {
       console.error(
         "Attempting to connect input node " + inputNode.name + " to output node " + this.name + ", but input has no audioNode"
       );
-      return;
+      return false;
     }
     inputNode.audioNode.connect(this.inputGain);
-    console.log("Connected " + inputNode.name + " to " + this.name);
+    if (import.meta.env.DEV) {
+      console.log(`Connected ${inputNode.name} to ${this.name}`);
+    }
+    return true;
   }
 
-  override disconnectFrom(inputNode: RoutedAudioNode<any>) {
+  override disconnectFrom(inputNode: RoutedAudioNode): void {
     if (inputNode.audioNode) {
       try {
         inputNode.audioNode.disconnect(this.inputGain);

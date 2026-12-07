@@ -2,8 +2,8 @@
  * Base wrapper around a Web Audio `AudioNode` that outputs control or modulation
  * signals into `AudioParam` targets rather than audio graph nodes.
  */
-export default class AutomationNode<T extends AudioNode | null = null> {
-    private static paramSources = new WeakMap<AudioParam, Set<AutomationNode<any>>>();
+export default class AutomationNode<T extends AudioNode | null = AudioNode | null> {
+    private static paramSources = new WeakMap<AudioParam, Set<AutomationNode>>();
     private static listeners = new Set<() => void>();
 
     audioNode: T | null;
@@ -18,7 +18,7 @@ export default class AutomationNode<T extends AudioNode | null = null> {
         this.audioNode = audioNode;
     }
 
-    static getSources(param: AudioParam): AutomationNode<any>[] {
+    static getSources(param: AudioParam): AutomationNode[] {
         const set = AutomationNode.paramSources.get(param);
         return set ? Array.from(set) : [];
     }

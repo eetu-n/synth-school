@@ -17,7 +17,7 @@ export interface UseAudioAnalyserOptions {
  * @returns Reactive getters for the analyser node and time/frequency data arrays.
  */
 export function useAudioAnalyser(
-  getInputNode: () => RoutedAudioNode<any> | null | undefined,
+  getInputNode: () => RoutedAudioNode | null | undefined,
   options: UseAudioAnalyserOptions = {}
 ) {
   const {
@@ -60,6 +60,7 @@ export function useAudioAnalyser(
 
     return () => {
       inputNode.disconnect(routed);
+      routed.destroy();
       analyser = null;
       dataArray = null;
       floatDataArray = null;
