@@ -13,7 +13,7 @@ export type UseFaustNodeOptions = UseAudioNodeOptions;
  */
 export function useFaustNode(
     dspName: string,
-    outputNodeOrOptions?: (() => RoutedAudioNode<any> | null | undefined) | UseFaustNodeOptions
+    outputNodeOrOptions?: (() => RoutedAudioNode | null | undefined) | UseFaustNodeOptions
 ) {
     const audio = useAudioNode(
         (context) => FaustNode.create(dspName, context),

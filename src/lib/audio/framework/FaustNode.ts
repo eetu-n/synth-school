@@ -4,21 +4,18 @@ import {
     FaustPolyDspGenerator, 
     FaustWasmInstantiator
 } from '@grame/faustwasm/dist/esm/index.js';
-import RoutedAudioNode from './RoutedAudioNode.ts';
+import RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
+import { audioLoadingState } from '$lib/audio/framework/audioState.svelte';
 
 /**
  * Audio node wrapping a compiled Faust AudioWorkletNode within the routed audio graph.
  */
 export default class FaustNode extends RoutedAudioNode<FaustAudioWorkletNode> {
-    started: boolean = false;
-    error: string | null = null;
-
     protected constructor(name: string, context: AudioContext, workletNode: FaustAudioWorkletNode) {
         super(name, context, workletNode);
     }
 
-    static async create(name: string, context: AudioContext, inputs = [], outputs = []) {
-        const { audioLoadingState } = await import('./audioState.svelte.ts');
+    static async create(name: string, context: AudioContext) {
         audioLoadingState.increment();
         try {
             let worklet = await FaustNode.createWorkletNode(name, context);
@@ -44,7 +41,7 @@ export default class FaustNode extends RoutedAudioNode<FaustAudioWorkletNode> {
         return 0;
     }
 
-    destroy() {
+    override destroy() {
         super.destroy();
         if (this.audioNode) {
             try { this.audioNode.disconnect(); } catch (e) {}
@@ -68,9 +65,13 @@ export default class FaustNode extends RoutedAudioNode<FaustAudioWorkletNode> {
             // Create a blob URL for the metadata JSON
             const jsonBlob = new Blob([JSON.stringify(dspMeta)], { type: 'application/json' });
             const jsonUrl = URL.createObjectURL(jsonBlob);
-            
-            const factory = await FaustWasmInstantiator.loadDSPFactory(wasmUrl, jsonUrl);
-            URL.revokeObjectURL(jsonUrl);
+
+            let factory;
+            try {
+                factory = await FaustWasmInstantiator.loadDSPFactory(wasmUrl, jsonUrl);
+            } finally {
+                URL.revokeObjectURL(jsonUrl);
+            }
 
             if (!factory) throw new Error("Failed to load DSP factory.");
 

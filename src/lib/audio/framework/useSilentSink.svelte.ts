@@ -7,8 +7,8 @@ import VcaNode from "$lib/audio/nodes/VcaNode";
  * are rendered by the audio thread without audible output or triggering `preMasterNode` visualizers.
  */
 export function useSilentSink(name = "silent_sink", enabled: () => boolean = () => true) {
-    return useAudioNode(
-        (context) => (enabled() ? new VcaNode(name, context, 0) : null),
-        () => audioState.destinationNode
-    );
+    return useAudioNode((context) => new VcaNode(name, context, 0), {
+        outputNode: () => audioState.destinationNode,
+        enabled
+    });
 }

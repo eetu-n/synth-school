@@ -1,7 +1,6 @@
 import { untrack } from "svelte";
 import AutomationNode from "$lib/audio/framework/AutomationNode";
-import { getAudioContext } from "$lib/audio/framework/audioContextManager";
-import { audioState } from "$lib/audio/framework/audioState.svelte";
+import { useContextNode } from "$lib/audio/framework/useContextNode.svelte";
 
 let nextVersion = 0;
 let automationVersion = $state(0);
@@ -14,13 +13,14 @@ AutomationNode.subscribe(() => {
 /**
  * Reactively returns all `AutomationNode`s currently connected to `param`.
  */
-export function getAutomationSources(param: AudioParam | null | undefined): AutomationNode<any>[] {
+export function getAutomationSources(param: AudioParam | null | undefined): AutomationNode[] {
     void automationVersion;
     return param ? AutomationNode.getSources(param) : [];
 }
 
 export interface UseAutomationNodeOptions {
     targetParam?: () => AudioParam | null | undefined;
+    enabled?: () => boolean;
 }
 
 /**
@@ -31,53 +31,23 @@ export interface UseAutomationNodeOptions {
  * @param targetParamOrOptions - Target `AudioParam` getter or options object.
  * @returns Reactive getter for the created automation node, or `null` while inactive or loading.
  */
-export function useAutomationNode<T extends AutomationNode<any>>(
+export function useAutomationNode<T extends AutomationNode>(
     factory: (context: AudioContext) => T | null | Promise<T | null>,
     targetParamOrOptions?: (() => AudioParam | null | undefined) | UseAutomationNodeOptions
 ) {
-    let node = $state<T | null>(null);
-
-    const getTarget =
+    const options =
         typeof targetParamOrOptions === "function"
-            ? targetParamOrOptions
-            : targetParamOrOptions?.targetParam;
+            ? { targetParam: targetParamOrOptions }
+            : targetParamOrOptions;
 
-    $effect(() => {
-        const activeContext = audioState.context;
-        if (!activeContext) {
-            node = null;
-            return;
-        }
+    const getTarget = options?.targetParam;
 
-        let activeNode: T | null = null;
-        let isDestroyed = false;
-
-        async function init() {
-            const context = await getAudioContext();
-            if (isDestroyed || context !== activeContext) return;
-
-            const created = await factory(context);
-            if (isDestroyed || context !== activeContext) {
-                created?.destroy();
-                return;
-            }
-            node = created;
-            activeNode = created;
-        }
-
-        init();
-
-        return () => {
-            isDestroyed = true;
-            activeNode?.destroy();
-            node = null;
-        };
-    });
+    const nodeRef = useContextNode(factory, { enabled: options?.enabled });
 
     if (getTarget) {
         $effect(() => {
             const currentTarget = getTarget();
-            const currentNode = node;
+            const currentNode = nodeRef.current;
             if (currentNode && currentTarget) {
                 currentNode.connect(currentTarget);
                 return () => currentNode.disconnect(currentTarget);
@@ -85,9 +55,5 @@ export function useAutomationNode<T extends AutomationNode<any>>(
         });
     }
 
-    return {
-        get current(): T | null {
-            return node;
-        }
-    };
+    return nodeRef;
 }

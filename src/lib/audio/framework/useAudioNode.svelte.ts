@@ -1,10 +1,10 @@
 import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-import { getAudioContext } from "$lib/audio/framework/audioContextManager";
-import { audioState } from "$lib/audio/framework/audioState.svelte";
+import { useContextNode } from "$lib/audio/framework/useContextNode.svelte";
 
 export interface UseAudioNodeOptions {
-    inputNode?: () => RoutedAudioNode<any> | null | undefined;
-    outputNode?: () => RoutedAudioNode<any> | null | undefined;
+    inputNode?: () => RoutedAudioNode | null | undefined;
+    outputNode?: () => RoutedAudioNode | null | undefined;
+    enabled?: () => boolean;
 }
 
 /**
@@ -15,58 +15,24 @@ export interface UseAudioNodeOptions {
  * @param outputNodeOrOptions - Output node getter or connection options.
  * @returns Reactive getter for the created node, or `null` while inactive or loading.
  */
-export function useAudioNode<T extends RoutedAudioNode<any>>(
+export function useAudioNode<T extends RoutedAudioNode>(
     factory: (context: AudioContext) => T | null | Promise<T | null>,
-    outputNodeOrOptions?: (() => RoutedAudioNode<any> | null | undefined) | UseAudioNodeOptions
+    outputNodeOrOptions?: (() => RoutedAudioNode | null | undefined) | UseAudioNodeOptions
 ) {
-    let node = $state<T | null>(null);
-
-    const getInput =
+    const options =
         typeof outputNodeOrOptions === "function"
-            ? undefined
-            : outputNodeOrOptions?.inputNode;
+            ? { outputNode: outputNodeOrOptions }
+            : outputNodeOrOptions;
 
-    const getOutput =
-        typeof outputNodeOrOptions === "function"
-            ? outputNodeOrOptions
-            : outputNodeOrOptions?.outputNode;
+    const getInput = options?.inputNode;
+    const getOutput = options?.outputNode;
 
-    $effect(() => {
-        const activeContext = audioState.context;
-        if (!activeContext) {
-            node = null;
-            return;
-        }
-
-        let activeNode: T | null = null;
-        let isDestroyed = false;
-
-        async function init() {
-            const context = await getAudioContext();
-            if (isDestroyed || context !== activeContext) return;
-
-            const created = await factory(context);
-            if (isDestroyed || context !== activeContext) {
-                created?.destroy();
-                return;
-            }
-            node = created;
-            activeNode = created;
-        }
-
-        init();
-
-        return () => {
-            isDestroyed = true;
-            activeNode?.destroy();
-            node = null;
-        };
-    });
+    const nodeRef = useContextNode(factory, { enabled: options?.enabled });
 
     if (getInput) {
         $effect(() => {
             const currentInput = getInput();
-            const currentNode = node;
+            const currentNode = nodeRef.current;
             if (currentNode && currentInput) {
                 currentInput.connect(currentNode);
                 return () => currentInput.disconnect(currentNode);
@@ -77,7 +43,7 @@ export function useAudioNode<T extends RoutedAudioNode<any>>(
     if (getOutput) {
         $effect(() => {
             const currentOutput = getOutput();
-            const currentNode = node;
+            const currentNode = nodeRef.current;
             if (currentNode && currentOutput) {
                 currentNode.connect(currentOutput);
                 return () => currentNode.disconnect(currentOutput);
@@ -85,9 +51,5 @@ export function useAudioNode<T extends RoutedAudioNode<any>>(
         });
     }
 
-    return {
-        get current(): T | null {
-            return node;
-        }
-    };
+    return nodeRef;
 }
