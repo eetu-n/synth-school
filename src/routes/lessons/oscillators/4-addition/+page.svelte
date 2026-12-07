@@ -1,11 +1,9 @@
 <script lang="ts">
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
-    import RouterNode from "$lib/audio/framework/RouterNode";
     import Scope from "$lib/components/ui/viz/Scope.svelte";
     import ResponsiveText from "$lib/components/ui/text/ResponsiveText.svelte";
     import Frequency from "$lib/components/ui/viz/Frequency.svelte";
-    import AdditiveSaw from "$lib/components/audio/AdditiveSaw.svelte";
     import SignalAddition from "$lib/components/ui/viz/SignalAddition.svelte";
 
 </script>

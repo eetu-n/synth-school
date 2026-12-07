@@ -9,7 +9,7 @@
     import type { ParameterSpec } from "$lib/quiz/types";
 
     interface Props {
-        outputNode?: RoutedAudioNode<any> | null;
+        outputNode?: RoutedAudioNode | null;
         question?: string | Snippet;
         prev?: string;
         next?: string;

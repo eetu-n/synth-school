@@ -8,8 +8,8 @@
     type AudioOverlayMode = "neither" | "left" | "right" | "both" | "none" | boolean;
 
     interface SlotContext {
-        outputNode: RoutedAudioNode<any> | null;
-        silentOutputNode: RoutedAudioNode<any> | null;
+        outputNode: RoutedAudioNode | null;
+        silentOutputNode: RoutedAudioNode | null;
     }
 
     interface Props {

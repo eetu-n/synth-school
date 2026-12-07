@@ -19,7 +19,7 @@
         label: string;
         index: number;
         roundIndex: number;
-        outputNode: RoutedAudioNode<any> | null;
+        outputNode: RoutedAudioNode | null;
         isSelected: boolean;
         isSubmitted: boolean;
         isCorrect: boolean;
@@ -157,7 +157,7 @@
     </div>
 {/snippet}
 
-{#snippet renderBody(ctx: { outputNode: RoutedAudioNode<any> | null; silentOutputNode: RoutedAudioNode<any> | null })}
+{#snippet renderBody(ctx: { outputNode: RoutedAudioNode | null; silentOutputNode: RoutedAudioNode | null })}
     {@const cardOutputNode = audioMode === "silent" ? ctx.silentOutputNode : ctx.outputNode}
     <div class="flex-1 min-h-0 overflow-y-auto flex flex-col pr-2">
         <div

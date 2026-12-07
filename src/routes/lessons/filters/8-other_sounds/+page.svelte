@@ -2,13 +2,12 @@
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
     import FilterDemo from "$lib/components/audio/FilterDemo.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
-    import RouterNode from "$lib/audio/framework/RouterNode";
     import Frequency from "$lib/components/ui/viz/Frequency.svelte";
     import SynthExamples from "$lib/components/audio/SynthExamples.svelte";
     import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
 
     let lineData = $state<{ f: number, value: number }[]>([]);
-    let synthNode = $state<RoutedAudioNode<any> | null>(null);
+    let synthNode = $state<RoutedAudioNode | null>(null);
 </script>
 
 <VSplitDiv {leftSide} {rightSide} audioOverlay="right" />
@@ -25,6 +24,6 @@
 
 {#snippet rightSide()}
     <SynthExamples bind:node={synthNode} />
-    <FilterDemo inputNode={synthNode} outputNode={audioState.preMasterNode as RouterNode} enableCutoff={true} enableSlope={true} enableResonance={true} bind:lineData />
-    <Frequency inputNode={audioState.preMasterNode as RouterNode} {lineData} />
+    <FilterDemo inputNode={synthNode} outputNode={audioState.preMasterNode} enableCutoff={true} enableSlope={true} enableResonance={true} bind:lineData />
+    <Frequency inputNode={audioState.preMasterNode} {lineData} />
 {/snippet}

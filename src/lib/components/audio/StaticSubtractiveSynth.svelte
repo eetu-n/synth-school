@@ -17,7 +17,7 @@
     sustain = 0.7,
     release = 200
   }: { 
-    outputNode: RoutedAudioNode<any> | null,
+    outputNode: RoutedAudioNode | null,
     buttonLabel?: string,
     waveform?: OscWaveform,
     frequency?: number,

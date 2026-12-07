@@ -9,8 +9,8 @@
     type AudioOverlayMode = "neither" | "left" | "right" | "both" | "none" | boolean;
 
     interface QuizAudioContext {
-        outputNode: RoutedAudioNode<any> | null;
-        silentOutputNode: RoutedAudioNode<any> | null;
+        outputNode: RoutedAudioNode | null;
+        silentOutputNode: RoutedAudioNode | null;
     }
 
     interface Props {
@@ -52,10 +52,10 @@
         () => audioMode === "silent" || audioMode === "both"
     );
 
-    let outputNode = $derived<RoutedAudioNode<any> | null>(
+    let outputNode = $derived<RoutedAudioNode | null>(
         audioMode === "audible" || audioMode === "both" ? audioState.preMasterNode : null
     );
-    let silentOutputNode = $derived<RoutedAudioNode<any> | null>(silentSink.current);
+    let silentOutputNode = $derived<RoutedAudioNode | null>(silentSink.current);
 
     const defaultOverlay = $derived<AudioOverlayMode>(
         audioMode === "both" ? "both" : audioMode === "none" ? "neither" : "right"

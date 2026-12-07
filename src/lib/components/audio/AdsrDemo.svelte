@@ -21,7 +21,7 @@
     gate = $bindable(false),
     showVisualization = true,
   }: {
-    outputNode: RoutedAudioNode<any> | null;
+    outputNode: RoutedAudioNode | null;
     attack?: number;
     decay?: number;
     sustain?: number;

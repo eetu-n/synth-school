@@ -7,13 +7,13 @@
 
     let {
         outputNode = null,
-        node = $bindable<RoutedAudioNode<any> | null>(null),
+        node = $bindable<RoutedAudioNode | null>(null),
         isPlaying = $bindable(false),
         control = "toggle",
         label
     }: {
-        outputNode?: RoutedAudioNode<any> | null;
-        node?: RoutedAudioNode<any> | null;
+        outputNode?: RoutedAudioNode | null;
+        node?: RoutedAudioNode | null;
         isPlaying?: boolean;
         control?: "toggle" | "button";
         label?: string;

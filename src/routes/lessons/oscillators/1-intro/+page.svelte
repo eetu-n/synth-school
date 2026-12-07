@@ -2,7 +2,6 @@
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
     import SynthExamples from "$lib/components/audio/SynthExamples.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
-    import RouterNode from "$lib/audio/framework/RouterNode";
     import Scope from "$lib/components/ui/viz/Scope.svelte";
     import ResponsiveText from "$lib/components/ui/text/ResponsiveText.svelte";
 
@@ -21,6 +20,6 @@
 {/snippet}
 
 {#snippet rightSide()}
-    <SynthExamples outputNode={audioState.preMasterNode as RouterNode} />
-    <Scope inputNode={audioState.preMasterNode as RouterNode} />
+    <SynthExamples outputNode={audioState.preMasterNode} />
+    <Scope inputNode={audioState.preMasterNode} />
 {/snippet}

@@ -1,6 +1,5 @@
 <script lang="ts">
     import { audioState } from '$lib/audio/framework/audioState.svelte';
-    import RouterNode from '$lib/audio/framework/RouterNode';
     import MockResample from "$lib/components/audio/MockResample.svelte";
     import AliasingChart from "$lib/components/ui/viz/AliasingChart.svelte";
     import HSlider from "$lib/components/ui/inputs/HSlider.svelte";
@@ -26,7 +25,7 @@
 {/snippet}
 
 {#snippet rightSide()}
-    <MockResample {frequency} {sampleRate} {play} outputNode={audioState.preMasterNode as RouterNode} />
+    <MockResample {frequency} {sampleRate} {play} outputNode={audioState.preMasterNode} />
 
     <AliasingChart
         {frequency}

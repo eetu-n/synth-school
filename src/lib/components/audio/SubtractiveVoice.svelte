@@ -12,7 +12,7 @@
 
     let {
         outputNode = null,
-        node = $bindable<RoutedAudioNode<any> | null>(null),
+        node = $bindable<RoutedAudioNode | null>(null),
         oscNode = $bindable<OscNode | null>(null),
         envNode = $bindable<EnvelopeNode | null>(null),
         waveform = "sawtooth",
@@ -27,8 +27,8 @@
         release = 100,
         gate = false
     }: {
-        outputNode?: RoutedAudioNode<any> | null;
-        node?: RoutedAudioNode<any> | null;
+        outputNode?: RoutedAudioNode | null;
+        node?: RoutedAudioNode | null;
         oscNode?: OscNode | null;
         envNode?: EnvelopeNode | null;
         waveform?: OscWaveform;

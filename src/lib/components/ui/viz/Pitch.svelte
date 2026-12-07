@@ -6,7 +6,7 @@
 
     interface Props {
         oscNode?: OscNode | null;
-        envelopeNode?: AutomationNode<any> | null;
+        envelopeNode?: AutomationNode | null;
         durationSec?: number;
         minHz?: number;
         maxHz?: number;
@@ -98,7 +98,7 @@
         envSource = null;
     }
 
-    function syncTaps(osc: OscNode | null, env: AutomationNode<any> | null) {
+    function syncTaps(osc: OscNode | null, env: AutomationNode | null) {
         if (!osc || osc.context.state === "closed") {
             clearTaps();
             return;

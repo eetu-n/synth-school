@@ -1,7 +1,6 @@
 <script lang="ts">
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
-    import RouterNode from "$lib/audio/framework/RouterNode";
     import AdsrDemo from "$lib/components/audio/AdsrDemo.svelte";
 </script>
 
@@ -25,5 +24,5 @@
 {/snippet}
 
 {#snippet rightSide()}
-    <AdsrDemo outputNode={audioState.preMasterNode as RouterNode} />
+    <AdsrDemo outputNode={audioState.preMasterNode} />
 {/snippet}

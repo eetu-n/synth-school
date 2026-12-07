@@ -4,13 +4,13 @@
     import { useDpr } from '$lib/utils/dpr.svelte';
 
     interface Props {
-        inputNode: RoutedAudioNode<any>;
+        inputNode?: RoutedAudioNode | null;
         scale?: number;
         scaleFactor?: number;
     }
 
     let { 
-        inputNode,
+        inputNode = null,
         scale = 2,
         scaleFactor,
     }: Props = $props();

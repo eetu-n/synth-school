@@ -6,7 +6,7 @@
   let {
     outputNode,
     isRightAliasing = true,
-  }: { outputNode: RoutedAudioNode; isRightAliasing?: boolean } = $props();
+  }: { outputNode: RoutedAudioNode | null; isRightAliasing?: boolean } = $props();
 
   const faust = useFaustNode("saw_selector", () => outputNode);
 

@@ -10,7 +10,7 @@
     sampleRate = 2000,
     play = false,
   }: {
-    outputNode: RoutedAudioNode<any> | null;
+    outputNode: RoutedAudioNode | null;
     frequency?: number;
     sampleRate?: number;
     play?: boolean;

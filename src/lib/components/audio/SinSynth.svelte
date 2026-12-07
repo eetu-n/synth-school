@@ -7,7 +7,7 @@
 
   let {
     outputNode,
-  }: { outputNode: RoutedAudioNode<any> | null } = $props();
+  }: { outputNode: RoutedAudioNode | null } = $props();
 
   let frequency = $state(500);
   let isPlaying = $state(false);

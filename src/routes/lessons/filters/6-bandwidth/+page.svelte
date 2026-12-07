@@ -3,14 +3,13 @@
     import FilterDemo from "$lib/components/audio/FilterDemo.svelte";
     import Noise from "$lib/components/audio/Noise.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
-    import RouterNode from "$lib/audio/framework/RouterNode";
     import Frequency from "$lib/components/ui/viz/Frequency.svelte";
     import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
     import type { BandRegion } from "$lib/audio/nodes/FilterResponseAnalyzer";
 
     let lineData = $state<{ f: number, value: number }[]>([]);
     let bandRegions = $state<BandRegion[]>([]);
-    let noiseNode = $state<RoutedAudioNode<any> | null>(null);
+    let noiseNode = $state<RoutedAudioNode | null>(null);
 </script>
 
 <VSplitDiv {leftSide} {rightSide} audioOverlay="right" />
@@ -30,6 +29,6 @@
 
 {#snippet rightSide()}
     <Noise bind:node={noiseNode} />
-    <FilterDemo inputNode={noiseNode} outputNode={audioState.preMasterNode as RouterNode} enableCutoff={true} enableSlope={true} showBands={true} bind:bandRegions bind:lineData />
-    <Frequency inputNode={audioState.preMasterNode as RouterNode} {lineData} {bandRegions} />
+    <FilterDemo inputNode={noiseNode} outputNode={audioState.preMasterNode} enableCutoff={true} enableSlope={true} showBands={true} bind:bandRegions bind:lineData />
+    <Frequency inputNode={audioState.preMasterNode} {lineData} {bandRegions} />
 {/snippet}

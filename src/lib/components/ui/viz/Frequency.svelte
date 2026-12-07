@@ -4,11 +4,11 @@
     import { useDpr } from '$lib/utils/dpr.svelte';
 
     let { 
-        inputNode,
+        inputNode = null,
         lineData,
         bandRegions
     }: { 
-        inputNode?: RoutedAudioNode<any>,
+        inputNode?: RoutedAudioNode | null,
         lineData?: { f: number, value: number }[],
         bandRegions?: { startF: number, endF: number, label: string }[]
     } = $props();

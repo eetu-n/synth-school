@@ -2,7 +2,6 @@
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
     import FilterDemo from "$lib/components/audio/FilterDemo.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
-    import RouterNode from "$lib/audio/framework/RouterNode";
     import Frequency from "$lib/components/ui/viz/Frequency.svelte";
 
 </script>
@@ -20,5 +19,5 @@
 {/snippet}
 
 {#snippet rightSide()}
-    <FilterDemo outputNode={audioState.preMasterNode as RouterNode} />
+    <FilterDemo outputNode={audioState.preMasterNode} />
 {/snippet}

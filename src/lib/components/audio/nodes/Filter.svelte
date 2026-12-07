@@ -21,8 +21,8 @@
         type?: FilterType;
         slope?: number;
         smooth?: boolean;
-        inputNode?: RoutedAudioNode<any> | null;
-        outputNode?: RoutedAudioNode<any> | null;
+        inputNode?: RoutedAudioNode | null;
+        outputNode?: RoutedAudioNode | null;
         node?: CascadingFilterNode | null;
     } = $props();
 

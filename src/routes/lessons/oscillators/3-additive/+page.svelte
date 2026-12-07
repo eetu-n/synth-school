@@ -1,11 +1,10 @@
 <script lang="ts">
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
-    import RouterNode from "$lib/audio/framework/RouterNode";
     import Scope from "$lib/components/ui/viz/Scope.svelte";
     import ResponsiveText from "$lib/components/ui/text/ResponsiveText.svelte";
     import Frequency from "$lib/components/ui/viz/Frequency.svelte";
-    import AdditiveSaw from "$lib/components/audio/AdditiveSaw.svelte";
+    import AdditiveWave from "$lib/components/audio/AdditiveWave.svelte";
 
 </script>
 
@@ -21,7 +20,7 @@
 {/snippet}
 
 {#snippet rightSide()}
-    <AdditiveSaw outputNode={audioState.preMasterNode as RouterNode} />
-    <Scope inputNode={audioState.preMasterNode as RouterNode} />
-    <!-- <Frequency inputNode={audioState.preMasterNode as RouterNode} /> -->
+    <AdditiveWave outputNode={audioState.preMasterNode} waveType="sawtooth" />
+    <Scope inputNode={audioState.preMasterNode} />
+    <!-- <Frequency inputNode={audioState.preMasterNode} /> -->
 {/snippet}

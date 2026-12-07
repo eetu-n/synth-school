@@ -17,7 +17,7 @@
         frequency?: number;
         detune?: number;
         periodicWave?: PeriodicWave | null;
-        outputNode?: RoutedAudioNode<any> | null;
+        outputNode?: RoutedAudioNode | null;
         node?: OscNode | null;
     } = $props();
 

@@ -18,7 +18,7 @@
     sustain = $bindable(0.7),
     release = $bindable(100),
   }: {
-    outputNode: RoutedAudioNode<any> | null;
+    outputNode: RoutedAudioNode | null;
     waveSelect?: OscWaveform;
     freq?: number;
     gain?: number;

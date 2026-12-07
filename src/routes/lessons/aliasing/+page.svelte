@@ -4,8 +4,6 @@
     import Frequency from '$lib/components/ui/viz/Frequency.svelte';
     import Scope from '$lib/components/ui/viz/Scope.svelte';
     import VSplitDiv from '$lib/components/ui/layout/VSplitDiv.svelte';
-    import RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
-    import RouterNode from '$lib/audio/framework/RouterNode';
     import RoutingGraph from '$lib/components/ui/viz/RoutingGraph.svelte';
     import Toggle from '$lib/components/ui/inputs/Toggle.svelte';
 
@@ -56,10 +54,10 @@
     </div>
     <div class="mt-4 flex flex-col justify-center items-center gap-4">
         {#if audioState.context != null && audioState.masterNode != null}
-            <FaustSawSelector outputNode={audioState.preMasterNode as RouterNode} isRightAliasing={rightIsAliasing} />
+            <FaustSawSelector outputNode={audioState.preMasterNode} isRightAliasing={rightIsAliasing} />
 
-            <Scope inputNode={audioState.preMasterNode as RoutedAudioNode}/>
-            <Frequency inputNode={audioState.preMasterNode as RoutedAudioNode}/>
+            <Scope inputNode={audioState.preMasterNode}/>
+            <Frequency inputNode={audioState.preMasterNode}/>
         {/if}
     </div>
     {#if showRoutingGraph && audioState.context != null && audioState.masterNode != null}
