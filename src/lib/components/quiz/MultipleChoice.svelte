@@ -159,76 +159,81 @@
 
 {#snippet renderBody(ctx: { outputNode: RoutedAudioNode<any> | null; silentOutputNode: RoutedAudioNode<any> | null })}
     {@const cardOutputNode = audioMode === "silent" ? ctx.silentOutputNode : ctx.outputNode}
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 flex-grow overflow-y-auto pr-2">
-        <!-- Key by currentRound so child audio components inside optionView unmount cleanly between rounds -->
-        {#each displayOptions as option, index (`${currentRound}:${option.id}`)}
-            {@const label = option.label ?? optionLabel(index)}
-            {@const isSelected = selectedId === option.id}
-            {@const isCorrect = isSubmitted && Boolean(option.isCorrect)}
-            {@const isWrong = isSubmitted && isSelected && !option.isCorrect}
+    <div class="flex-1 min-h-0 overflow-y-auto flex flex-col pr-2">
+        <div
+            class="grid grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 w-full my-auto mx-auto
+                {displayOptions.length <= 2 ? 'max-w-xl' : ''}"
+        >
+            <!-- Key by currentRound so child audio components inside optionView unmount cleanly between rounds -->
+            {#each displayOptions as option, index (`${currentRound}:${option.id}`)}
+                {@const label = option.label ?? optionLabel(index)}
+                {@const isSelected = selectedId === option.id}
+                {@const isCorrect = isSubmitted && Boolean(option.isCorrect)}
+                {@const isWrong = isSubmitted && isSelected && !option.isCorrect}
 
-            {#if optionView}
-                <div
-                    class="relative flex flex-col p-5 rounded-2xl border-2 transition-all min-h-[160px] w-full
-                        {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
-                        {isCorrect ? 'border-green-500 bg-green-500/10' : ''}
-                        {isWrong ? 'border-red-500 bg-red-500/10' : ''}"
-                >
+                {#if optionView}
+                    <div
+                        class="relative flex flex-col p-5 rounded-2xl border-2 transition-all min-h-[160px] w-full
+                            {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
+                            {isCorrect ? 'border-green-500 bg-green-500/10' : ''}
+                            {isWrong ? 'border-red-500 bg-red-500/10' : ''}"
+                    >
+                        <button
+                            type="button"
+                            onclick={() => selectOption(option.id)}
+                            disabled={isSubmitted}
+                            aria-pressed={isSelected}
+                            aria-label="Select {label}"
+                            class="flex items-center justify-between gap-3 w-full pb-3 mb-4 border-b border-border/30 text-left
+                                {isSubmitted ? 'cursor-default' : 'cursor-pointer hover:opacity-90'}"
+                        >
+                            <span class="text-xs font-bold uppercase tracking-widest text-text-secondary">
+                                {label}
+                            </span>
+                            {@render statusIndicator(isSelected, isCorrect, isWrong)}
+                        </button>
+
+                        <div class="flex-1 flex flex-col justify-center w-full">
+                            {@render optionView({
+                                option,
+                                label,
+                                index,
+                                roundIndex: currentRound,
+                                outputNode: cardOutputNode,
+                                isSelected,
+                                isSubmitted,
+                                isCorrect
+                            })}
+                        </div>
+                    </div>
+                {:else}
                     <button
                         type="button"
                         onclick={() => selectOption(option.id)}
                         disabled={isSubmitted}
-                        aria-pressed={isSelected}
-                        aria-label="Select {label}"
-                        class="flex items-center justify-between gap-3 w-full pb-3 mb-4 border-b border-border/30 text-left
-                            {isSubmitted ? 'cursor-default' : 'cursor-pointer hover:opacity-90'}"
+                        class="relative flex flex-col items-center justify-center p-6 rounded-2xl border-2 transition-all text-center group min-h-[160px] w-full
+                            {isSubmitted ? 'cursor-default' : 'hover:border-primary/50 hover:bg-primary/5 hover:shadow-lg active:scale-[0.99]'}
+                            {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
+                            {isCorrect ? 'border-green-500 bg-green-500/10 text-green-700 dark:text-green-400' : ''}
+                            {isWrong ? 'border-red-500 bg-red-500/10 text-red-700 dark:text-red-400' : ''}"
                     >
-                        <span class="text-xs font-bold uppercase tracking-widest text-text-secondary">
-                            {label}
-                        </span>
-                        {@render statusIndicator(isSelected, isCorrect, isWrong)}
+                        <div class="absolute top-4 right-4">
+                            {@render statusIndicator(isSelected, isCorrect, isWrong)}
+                        </div>
+
+                        <div class="text-lg font-medium leading-relaxed w-full">
+                            {#if typeof option.content === "string"}
+                                <span>{option.content}</span>
+                            {:else if option.content}
+                                {@render option.content()}
+                            {:else}
+                                <span>{label}</span>
+                            {/if}
+                        </div>
                     </button>
-
-                    <div class="flex-1 flex flex-col justify-center w-full">
-                        {@render optionView({
-                            option,
-                            label,
-                            index,
-                            roundIndex: currentRound,
-                            outputNode: cardOutputNode,
-                            isSelected,
-                            isSubmitted,
-                            isCorrect
-                        })}
-                    </div>
-                </div>
-            {:else}
-                <button
-                    type="button"
-                    onclick={() => selectOption(option.id)}
-                    disabled={isSubmitted}
-                    class="relative flex flex-col items-center justify-center p-6 rounded-2xl border-2 transition-all text-center group min-h-[160px] w-full
-                        {isSubmitted ? 'cursor-default' : 'hover:border-primary/50 hover:bg-primary/5 hover:shadow-lg active:scale-[0.99]'}
-                        {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
-                        {isCorrect ? 'border-green-500 bg-green-500/10 text-green-700 dark:text-green-400' : ''}
-                        {isWrong ? 'border-red-500 bg-red-500/10 text-red-700 dark:text-red-400' : ''}"
-                >
-                    <div class="absolute top-4 right-4">
-                        {@render statusIndicator(isSelected, isCorrect, isWrong)}
-                    </div>
-
-                    <div class="text-lg font-medium leading-relaxed w-full">
-                        {#if typeof option.content === "string"}
-                            <span>{option.content}</span>
-                        {:else if option.content}
-                            {@render option.content()}
-                        {:else}
-                            <span>{label}</span>
-                        {/if}
-                    </div>
-                </button>
-            {/if}
-        {/each}
+                {/if}
+            {/each}
+        </div>
     </div>
 {/snippet}
 
