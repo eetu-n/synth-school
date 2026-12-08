@@ -3,6 +3,7 @@
   import type VcaNode from "$lib/audio/nodes/VcaNode";
   import Osc from "$lib/components/audio/nodes/Osc.svelte";
   import Vca from "$lib/components/audio/nodes/Vca.svelte";
+  import { getAliasedFrequency } from "$lib/utils/aliasing";
 
   let {
     outputNode,
@@ -16,13 +17,7 @@
     play?: boolean;
   } = $props();
 
-  function aliasedFreq(f: number, sr: number): number {
-    const safeSr = Math.max(1, sr);
-    const mod = (((f + safeSr / 2) % safeSr) + safeSr) % safeSr;
-    return Math.abs(mod - safeSr / 2);
-  }
-
-  let aliased = $derived(aliasedFreq(frequency, sampleRate));
+  let aliased = $derived(Math.abs(getAliasedFrequency(frequency, Math.max(1, sampleRate))));
   let vcaNode = $state<VcaNode | null>(null);
 </script>
 
