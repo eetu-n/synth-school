@@ -43,6 +43,7 @@
         extra,
         children,
         interactiveOptions = true,
+        compactOptions = false,
         currentRound = $bindable(0),
         layout,
         audioMode = "none",
@@ -83,18 +84,22 @@
     });
 
     $effect(() => {
-        if (!generateRound) {
-            generatedRounds = [];
-            return;
-        }
         const gen = generateRound;
         const count = targetCount;
-        generatedRounds = untrack(() =>
-            Array.from({ length: count }, (_, i) => normalizeGeneratedRound(gen(i)))
-        );
-        generation += 1;
-        currentRound = 0;
-        allCompleted = false;
+        if (!gen) {
+            untrack(() => {
+                generatedRounds = [];
+            });
+            return;
+        }
+        untrack(() => {
+            generatedRounds = Array.from({ length: count }, (_, i) =>
+                normalizeGeneratedRound(gen(i))
+            );
+            generation += 1;
+            currentRound = 0;
+            allCompleted = false;
+        });
     });
 
     const currentOptions = $derived(rounds[currentRound]?.options ?? []);
@@ -189,6 +194,7 @@
 
 {#snippet renderBody(ctx: QuizAudioContext)}
     {@const cardOutputNode = audioMode === "silent" ? ctx.silentOutputNode : ctx.outputNode}
+    {@const isCompact = compactOptions && Boolean(optionView) && interactiveOptions}
     <div class="flex-1 min-h-0 overflow-y-auto flex flex-col pr-2">
         <div class="w-full my-auto flex flex-col gap-4">
             {#if children}
@@ -200,8 +206,17 @@
             {/if}
 
             <div
-                class="grid grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 w-full mx-auto
-                    {displayOptions.length <= 2 ? 'max-w-xl' : ''}"
+                class="grid w-full mx-auto {isCompact
+                    ? `gap-3 ${
+                          displayOptions.length <= 2
+                              ? 'grid-cols-2 max-w-lg'
+                              : displayOptions.length === 3
+                                ? 'grid-cols-1 sm:grid-cols-3 max-w-2xl'
+                                : 'grid-cols-2 max-w-xl'
+                      }`
+                    : `grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 ${
+                          displayOptions.length <= 2 ? 'max-w-xl' : ''
+                      }`}"
             >
                 <!-- Key by generation + currentRound so child audio components inside optionView unmount cleanly between rounds -->
                 {#each displayOptions as option, index (`${generation}:${currentRound}:${option.id}`)}
@@ -211,40 +226,77 @@
                     {@const isWrong = isSubmitted && isSelected && !option.isCorrect}
 
                     {#if optionView && interactiveOptions}
-                        <div
-                            class="relative flex flex-col p-5 rounded-2xl border-2 transition-all min-h-[160px] w-full
-                                {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
-                                {isCorrect ? 'border-green-500 bg-green-500/10' : ''}
-                                {isWrong ? 'border-red-500 bg-red-500/10' : ''}"
-                        >
-                            <button
-                                type="button"
-                                onclick={() => selectOption(option.id)}
-                                disabled={isSubmitted}
-                                aria-pressed={isSelected}
-                                aria-label="Select {label}"
-                                class="flex items-center justify-between gap-3 w-full pb-3 mb-4 border-b border-border/30 text-left
-                                    {isSubmitted ? 'cursor-default' : 'cursor-pointer hover:opacity-90'}"
+                        {#if compactOptions}
+                            <div
+                                class="relative flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border-2 transition-all w-full
+                                    {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
+                                    {isCorrect ? 'border-green-500 bg-green-500/10' : ''}
+                                    {isWrong ? 'border-red-500 bg-red-500/10' : ''}"
                             >
-                                <span class="text-xs font-bold uppercase tracking-widest text-text-secondary">
-                                    {label}
-                                </span>
-                                {@render statusIndicator(isSelected, isCorrect, isWrong)}
-                            </button>
+                                <div class="flex items-center flex-shrink-0">
+                                    {@render optionView({
+                                        option,
+                                        label,
+                                        index,
+                                        roundIndex: currentRound,
+                                        outputNode: cardOutputNode,
+                                        isSelected,
+                                        isSubmitted,
+                                        isCorrect
+                                    })}
+                                </div>
 
-                            <div class="flex-1 flex flex-col justify-center w-full">
-                                {@render optionView({
-                                    option,
-                                    label,
-                                    index,
-                                    roundIndex: currentRound,
-                                    outputNode: cardOutputNode,
-                                    isSelected,
-                                    isSubmitted,
-                                    isCorrect
-                                })}
+                                <button
+                                    type="button"
+                                    onclick={() => selectOption(option.id)}
+                                    disabled={isSubmitted}
+                                    aria-pressed={isSelected}
+                                    aria-label="Select {label}"
+                                    class="flex items-center justify-end gap-2.5 flex-1 self-stretch py-1 pl-2 text-right
+                                        {isSubmitted ? 'cursor-default' : 'cursor-pointer hover:opacity-90'}"
+                                >
+                                    <span class="text-xs font-bold uppercase tracking-widest text-text-secondary">
+                                        {label}
+                                    </span>
+                                    {@render statusIndicator(isSelected, isCorrect, isWrong)}
+                                </button>
                             </div>
-                        </div>
+                        {:else}
+                            <div
+                                class="relative flex flex-col p-5 rounded-2xl border-2 transition-all min-h-[160px] w-full
+                                    {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
+                                    {isCorrect ? 'border-green-500 bg-green-500/10' : ''}
+                                    {isWrong ? 'border-red-500 bg-red-500/10' : ''}"
+                            >
+                                <button
+                                    type="button"
+                                    onclick={() => selectOption(option.id)}
+                                    disabled={isSubmitted}
+                                    aria-pressed={isSelected}
+                                    aria-label="Select {label}"
+                                    class="flex items-center justify-between gap-3 w-full pb-3 mb-4 border-b border-border/30 text-left
+                                        {isSubmitted ? 'cursor-default' : 'cursor-pointer hover:opacity-90'}"
+                                >
+                                    <span class="text-xs font-bold uppercase tracking-widest text-text-secondary">
+                                        {label}
+                                    </span>
+                                    {@render statusIndicator(isSelected, isCorrect, isWrong)}
+                                </button>
+
+                                <div class="flex-1 flex flex-col items-center justify-center w-full">
+                                    {@render optionView({
+                                        option,
+                                        label,
+                                        index,
+                                        roundIndex: currentRound,
+                                        outputNode: cardOutputNode,
+                                        isSelected,
+                                        isSubmitted,
+                                        isCorrect
+                                    })}
+                                </div>
+                            </div>
+                        {/if}
                     {:else}
                         <button
                             type="button"
@@ -298,7 +350,7 @@
     </div>
 {/snippet}
 
-{#snippet renderActions()}
+{#snippet renderActions({ nextHref }: { nextHref: string | null })}
     <div class="flex items-center gap-4">
         {#if isSubmitted && isCorrectAnswer && hasMoreRounds}
             <button
@@ -327,14 +379,23 @@
                 </button>
             {/if}
 
-            <button
-                type="button"
-                onclick={submit}
-                disabled={selectedId === null || isSubmitted}
-                class="px-8 md:px-12 py-3 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary-variant hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 text-base md:text-lg whitespace-nowrap"
-            >
-                Check Answer
-            </button>
+            {#if isSubmitted && isCorrectAnswer && !hasMoreRounds && nextHref}
+                <a
+                    href={nextHref}
+                    class="inline-flex items-center justify-center px-8 md:px-12 py-3 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary-variant hover:shadow-xl hover:no-underline transition-all active:scale-95 text-base md:text-lg whitespace-nowrap"
+                >
+                    Continue Lesson
+                </a>
+            {:else}
+                <button
+                    type="button"
+                    onclick={submit}
+                    disabled={selectedId === null || isSubmitted}
+                    class="px-8 md:px-12 py-3 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary-variant hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 text-base md:text-lg whitespace-nowrap"
+                >
+                    Check Answer
+                </button>
+            {/if}
         {/if}
     </div>
 {/snippet}

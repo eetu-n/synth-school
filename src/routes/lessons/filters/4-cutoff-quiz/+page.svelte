@@ -1,14 +1,12 @@
 <script lang="ts">
-    import FilterCompareQuiz, { type FilterOption } from "$lib/components/quiz/FilterCompareQuiz.svelte";
-    import type { QuizOption } from "$lib/quiz/types";
-
-    const options: QuizOption<FilterOption>[] = [
-        { id: "low", value: { cutoff: 400 }, isCorrect: true },
-        { id: "high", value: { cutoff: 2000 }, isCorrect: false }
-    ];
+    import FilterCompareQuiz from "$lib/components/quiz/FilterCompareQuiz.svelte";
 </script>
 
 <FilterCompareQuiz
-    question="Which filter cutoff is lower?"
-    {options}
+    question="Comparing only the filter curves without audio, which lowpass filter cutoff is lower?"
+    questionCount={3}
+    allowMoreQuestions={true}
+    audioMode="silent"
+    random={{ compare: "cutoff", goal: "lowest" }}
+    showFrequency={true}
 />

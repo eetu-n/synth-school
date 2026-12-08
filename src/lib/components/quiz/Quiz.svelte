@@ -32,7 +32,7 @@
         leftExtra?: Snippet<[QuizAudioContext]>;
         body: Snippet<[QuizAudioContext]>;
         feedback?: Snippet;
-        actions: Snippet;
+        actions: Snippet<[{ nextHref: string | null }]>;
     }
 
     let {
@@ -131,13 +131,13 @@
         {/if}
 
         <div class="flex items-center justify-end gap-4 md:gap-8 flex-shrink-0 pt-4 border-t border-border/30">
-            {@render actions()}
+            {@render actions({ nextHref: nav.next })}
         </div>
     </div>
 {/snippet}
 
 {#snippet singleWorkspace()}
-    <div class="flex-1 min-h-0 flex flex-col gap-6">
+    <div class="flex-1 min-h-0 flex flex-col gap-4">
         <div class="flex-1 min-h-0 flex flex-col">
             {@render body({ outputNode, silentOutputNode })}
         </div>
@@ -148,15 +148,15 @@
             </div>
         {/if}
 
-        <div class="flex items-center justify-end gap-4 md:gap-8 flex-shrink-0 pt-4 border-t border-border/30">
-            {@render actions()}
+        <div class="flex items-center justify-end gap-4 md:gap-8 flex-shrink-0 pt-3 border-t border-border/30">
+            {@render actions({ nextHref: nav.next })}
         </div>
     </div>
 {/snippet}
 
 {#snippet singleContent()}
-    <div class="flex-1 min-h-0 flex flex-col max-w-4xl w-full mx-auto px-5 py-6 gap-6">
-        <div class="flex flex-col gap-3 flex-shrink-0">
+    <div class="flex-1 min-h-0 flex flex-col max-w-4xl w-full mx-auto px-5 sm:px-16 py-4 gap-4">
+        <div class="flex flex-col gap-2 flex-shrink-0">
             {#if leftHeading}
                 <div class="text-xs font-bold text-primary uppercase tracking-[0.2em] opacity-80 flex-shrink-0">
                     {leftHeading}
@@ -195,8 +195,8 @@
         {/if}
 
         {#if nav.prev || nav.next}
-            <div class="flex-shrink-0 border-t border-border/30">
-                <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} />
+            <div class="sm:hidden flex-shrink-0 border-t border-border/30">
+                <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} class="py-2" />
             </div>
         {/if}
     </div>
@@ -214,13 +214,19 @@
         {nextClass}
     />
 {:else}
-    <div class="flex-1 min-h-0 w-full h-full flex flex-col bg-background overflow-hidden">
+    <div class="relative flex-1 min-h-0 w-full h-full flex flex-col bg-background overflow-hidden">
         {#if wrapWhole}
             <AudioOverlay>
                 {@render singleContent()}
             </AudioOverlay>
         {:else}
             {@render singleContent()}
+        {/if}
+
+        {#if nav.prev || nav.next}
+            <div class="hidden sm:block pointer-events-none absolute inset-x-0 bottom-0 px-3 pb-3 z-20">
+                <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} class="py-0" />
+            </div>
         {/if}
     </div>
 {/if}

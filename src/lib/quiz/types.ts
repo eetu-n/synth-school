@@ -149,6 +149,8 @@ export interface MultipleChoiceProps<T = unknown> {
     children?: Snippet<[MultipleChoiceBodyContext]>;
     /** When `true` (default), renders a select header above `optionView`; when `false`, the whole option card is the select button. */
     interactiveOptions?: boolean;
+    /** Renders interactive options as compact inline rows instead of tall cards. */
+    compactOptions?: boolean;
     currentRound?: number;
     layout?: QuizLayout;
     audioMode?: "none" | "audible" | "silent";

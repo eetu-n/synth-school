@@ -15,6 +15,7 @@
         control = "button",
         playLabel,
         audioMode = "audible",
+        compactOptions = true,
         currentRound = $bindable(0),
         ...mcProps
     }: AudioCompareQuizProps<T> = $props();
@@ -42,21 +43,19 @@
 </script>
 
 {#snippet renderOption({ option }: OptionViewContext<T>)}
-    <div class="flex items-center justify-center p-2">
-        {#if control === "button"}
-            <GateButton
-                bind:gate={() => activeOption?.id === option.id, (v) => setOptionActive(option, v)}
-                label={playLabel ?? "Play"}
-            />
-        {:else}
-            <Toggle
-                colored={true}
-                bind:checked={() => activeOption?.id === option.id, (v) => setOptionActive(option, v)}
-            >
-                {playLabel ?? "Play"}
-            </Toggle>
-        {/if}
-    </div>
+    {#if control === "button"}
+        <GateButton
+            bind:gate={() => activeOption?.id === option.id, (v) => setOptionActive(option, v)}
+            label={playLabel ?? "Play"}
+        />
+    {:else}
+        <Toggle
+            colored={true}
+            bind:checked={() => activeOption?.id === option.id, (v) => setOptionActive(option, v)}
+        >
+            {playLabel ?? "Play"}
+        </Toggle>
+    {/if}
 {/snippet}
 
 {#snippet renderAudio(ctx: MultipleChoiceBodyContext)}
@@ -82,6 +81,7 @@
 <MultipleChoice
     {...mcProps}
     {audioMode}
+    {compactOptions}
     bind:currentRound
     optionView={renderOption}
     extra={extra ? renderExtra : undefined}
