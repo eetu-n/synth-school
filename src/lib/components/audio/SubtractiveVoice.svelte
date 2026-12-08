@@ -5,32 +5,35 @@
     import type OscNode from "$lib/audio/nodes/OscNode";
     import type { OscWaveform } from "$lib/audio/nodes/OscNode";
     import type VcaNode from "$lib/audio/nodes/VcaNode";
+    import { DEFAULT_SYNTH_PARAMS, type SynthParams } from "$lib/audio/synthParams";
     import Envelope from "$lib/components/audio/nodes/Envelope.svelte";
     import Filter from "$lib/components/audio/nodes/Filter.svelte";
     import Osc from "$lib/components/audio/nodes/Osc.svelte";
     import Vca from "$lib/components/audio/nodes/Vca.svelte";
 
     let {
-        outputNode = null,
+        outputNode,
         node = $bindable<RoutedAudioNode | null>(null),
         oscNode = $bindable<OscNode | null>(null),
         envNode = $bindable<EnvelopeNode | null>(null),
-        waveform = "sawtooth",
-        freq = 440,
-        gain = 0.5,
-        cutoff = 2000,
-        resonance = 0.5,
+        params,
+        waveform,
+        freq,
+        gain,
+        cutoff,
+        resonance,
         slope = 1,
-        attack = 10,
-        decay = 100,
-        sustain = 0.7,
-        release = 100,
+        attack,
+        decay,
+        sustain,
+        release,
         gate = false
     }: {
         outputNode?: RoutedAudioNode | null;
         node?: RoutedAudioNode | null;
         oscNode?: OscNode | null;
         envNode?: EnvelopeNode | null;
+        params?: Partial<SynthParams>;
         waveform?: OscWaveform;
         freq?: number;
         gain?: number;
@@ -44,8 +47,18 @@
         gate?: boolean;
     } = $props();
 
-    // Convert linear Q (0.5..10) used by Faust's resonlp into BiquadFilter lowpass Q in dB.
-    let qDb = $derived(20 * Math.log10(Math.max(0.5, resonance)));
+    const resolvedWaveform = $derived(waveform ?? params?.waveform ?? DEFAULT_SYNTH_PARAMS.waveform);
+    const resolvedFreq = $derived(freq ?? params?.frequency ?? DEFAULT_SYNTH_PARAMS.frequency);
+    const resolvedGain = $derived(gain ?? params?.gain ?? DEFAULT_SYNTH_PARAMS.gain);
+    const resolvedCutoff = $derived(cutoff ?? params?.cutoff ?? DEFAULT_SYNTH_PARAMS.cutoff);
+    const resolvedResonance = $derived(resonance ?? params?.resonance ?? DEFAULT_SYNTH_PARAMS.resonance);
+    const resolvedAttack = $derived(attack ?? params?.attack ?? DEFAULT_SYNTH_PARAMS.attack);
+    const resolvedDecay = $derived(decay ?? params?.decay ?? DEFAULT_SYNTH_PARAMS.decay);
+    const resolvedSustain = $derived(sustain ?? params?.sustain ?? DEFAULT_SYNTH_PARAMS.sustain);
+    const resolvedRelease = $derived(release ?? params?.release ?? DEFAULT_SYNTH_PARAMS.release);
+
+    // Convert linear Q (0.1..10) used by Faust's resonlp into BiquadFilter lowpass Q in dB.
+    let qDb = $derived(20 * Math.log10(Math.max(0.1, resolvedResonance)));
 
     let filterNode = $state<CascadingFilterNode | null>(null);
     let envVcaNode = $state<VcaNode | null>(null);
@@ -56,9 +69,9 @@
     });
 </script>
 
-<Osc type={waveform} frequency={freq} bind:node={oscNode} outputNode={filterNode} />
+<Osc type={resolvedWaveform} frequency={resolvedFreq} bind:node={oscNode} outputNode={filterNode} />
 <Filter
-    {cutoff}
+    cutoff={resolvedCutoff}
     q={qDb}
     type="lowpass"
     {slope}
@@ -68,12 +81,12 @@
 />
 <Vca gain={0} bind:node={envVcaNode} outputNode={levelVcaNode} />
 <Envelope
-    {attack}
-    {decay}
-    {sustain}
-    {release}
+    attack={resolvedAttack}
+    decay={resolvedDecay}
+    sustain={resolvedSustain}
+    release={resolvedRelease}
     {gate}
     bind:node={envNode}
     targetParam={envVcaNode?.gainParam ?? null}
 />
-<Vca gain={gain * 0.5} bind:node={levelVcaNode} {outputNode} />
+<Vca gain={resolvedGain * 0.5} bind:node={levelVcaNode} {outputNode} />
