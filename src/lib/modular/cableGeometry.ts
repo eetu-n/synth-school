@@ -71,7 +71,7 @@ export function computePlugPose(
   const alignProgress = Math.min(1, s * 2);
   const insertion = Math.max(0, (s - 0.5) * 2);
   const plugLength = PLUG_LENGTH - PLUG_SHAFT_LENGTH * insertion;
-  const inwardAngleDeg = (Math.atan2(-targetDir.y, -targetDir.x) * 180) / Math.PI;
+  const inwardAngleDeg = dirToAngleDeg({ x: -targetDir.x, y: -targetDir.y });
 
   let angleDeg = inwardAngleDeg;
 
@@ -96,9 +96,9 @@ export function computePlugPose(
     const approachDy = targetPos.y - bellyY;
     const freeAngleDeg =
       Math.hypot(approachDx, approachDy) > 1
-        ? (Math.atan2(approachDy, approachDx) * 180) / Math.PI
+        ? dirToAngleDeg({ x: approachDx, y: approachDy })
         : dist > 1
-          ? (Math.atan2(dy, dx) * 180) / Math.PI
+          ? dirToAngleDeg({ x: dx, y: dy })
           : inwardAngleDeg;
 
     let angleDiff = inwardAngleDeg - freeAngleDeg;

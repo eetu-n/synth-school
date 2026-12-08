@@ -54,3 +54,71 @@ export function computeUnlockedNodes(nodes: ModuleNode[], effectivePatches: Patc
 
   return unlocked;
 }
+
+/**
+ * Returns whether a specific output index on `sourceId` is already used by any patch.
+ */
+export function isOutputPatched(
+  patches: PatchMap,
+  sourceId: string,
+  outputIndex: number
+): boolean {
+  return Object.values(patches).some(
+    (p) => p.sourceId === sourceId && p.outputIndex === outputIndex
+  );
+}
+
+/**
+ * Returns target node IDs eligible for connection: valid targets of `dragSourceId` while dragging,
+ * or locked nodes reachable from any unlocked module while idle.
+ */
+export function computeConnectableNodes(
+  nodes: ModuleNode[],
+  activePatches: PatchMap,
+  unlockedNodeIds: Set<string>,
+  dragSourceId: string | null
+): Set<string> {
+  if (dragSourceId) {
+    return new Set(
+      nodes
+        .filter((n) => canConnect(nodes, activePatches, dragSourceId, n.id))
+        .map((n) => n.id)
+    );
+  }
+
+  return new Set(
+    nodes
+      .filter(
+        (n) =>
+          !unlockedNodeIds.has(n.id) &&
+          nodes.some(
+            (src) =>
+              unlockedNodeIds.has(src.id) &&
+              canConnect(nodes, activePatches, src.id, n.id)
+          )
+      )
+      .map((n) => n.id)
+  );
+}
+
+/**
+ * Finds the first valid target ID for an output, preferring the target at `outputIndex`.
+ */
+export function findFirstValidTarget(
+  nodes: ModuleNode[],
+  activePatches: PatchMap,
+  sourceId: string,
+  outputIndex: number
+): string | null {
+  const sourceNode = nodes.find((n) => n.id === sourceId);
+  const preferredTargetId = sourceNode?.targets?.[outputIndex];
+  if (preferredTargetId && canConnect(nodes, activePatches, sourceId, preferredTargetId)) {
+    return preferredTargetId;
+  }
+  for (const node of nodes) {
+    if (canConnect(nodes, activePatches, sourceId, node.id)) {
+      return node.id;
+    }
+  }
+  return null;
+}

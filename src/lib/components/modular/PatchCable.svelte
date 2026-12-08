@@ -50,7 +50,10 @@
   let isHovered = $state(false);
   let lastHoverTime = 0;
 
-  function strumCable(event: PointerEvent, minSpeed = 1) {
+  const ENTER_STRUM_IMPULSE = 6;
+  const MOVE_STRUM_MIN_SPEED = 1.5;
+
+  function strumCable(event: PointerEvent, mode: 'enter' | 'move') {
     const dx = targetPos.x - sourcePort.pos.x;
     const dy = targetPos.y - sourcePort.pos.y;
     const dist = Math.hypot(dx, dy) || 1;
@@ -61,16 +64,16 @@
     const my = event.movementY;
     const speed = Math.hypot(mx, my);
 
-    if (speed < minSpeed && minSpeed <= 1.5) return;
+    if (mode === 'move' && speed < MOVE_STRUM_MIN_SPEED) return;
 
     let rawIx: number;
     let rawIy: number;
 
-    if (speed < minSpeed && minSpeed > 1.5) {
+    if (mode === 'enter' && speed < ENTER_STRUM_IMPULSE) {
       const proj = mx * nx + my * ny;
       const sign = proj !== 0 ? Math.sign(proj) : Math.random() > 0.5 ? 1 : -1;
-      rawIx = nx * sign * minSpeed;
-      rawIy = ny * sign * minSpeed;
+      rawIx = nx * sign * ENTER_STRUM_IMPULSE;
+      rawIy = ny * sign * ENTER_STRUM_IMPULSE;
     } else {
       const proj = mx * nx + my * ny;
       rawIx = nx * proj + mx * 0.3;
@@ -85,14 +88,14 @@
 
   function handleCablePointerEnter(event: PointerEvent) {
     isHovered = true;
-    strumCable(event, 6);
+    strumCable(event, 'enter');
   }
 
   function handleCablePointerMove(event: PointerEvent) {
     const now = performance.now();
     if (now - lastHoverTime < 40) return;
     lastHoverTime = now;
-    strumCable(event, 1.5);
+    strumCable(event, 'move');
   }
 
   function handleCablePointerLeave() {

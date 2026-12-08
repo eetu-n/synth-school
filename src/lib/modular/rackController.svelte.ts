@@ -5,11 +5,18 @@ import type {
   ModuleNode,
   NodeMeasurements,
   PatchMap,
+  Port,
   RackAxis,
   Vec2
 } from './types';
 import { computeRackLayout, type RackLayoutResult } from './rackLayout';
-import { canConnect, computeUnlockedNodes } from './patchGraph';
+import {
+  canConnect,
+  computeConnectableNodes,
+  computeUnlockedNodes,
+  findFirstValidTarget,
+  isOutputPatched
+} from './patchGraph';
 import { evaluatePortSnap, type SnapResult } from './plugInsertion';
 
 const MOBILE_BREAKPOINT_PX = 768;
@@ -52,7 +59,7 @@ export interface RackControllerConfig {
 /**
  * Manages pointer dragging, panning, port snapping, and layout state for the modular rack.
  */
-export class ModularDragController {
+export class RackController {
   private config: RackControllerConfig;
 
   // --- Viewport & layout ---
@@ -67,13 +74,7 @@ export class ModularDragController {
   private capturedPointerId: number | null = null;
   private initialMobileSet = false;
 
-  isMobile = $derived(
-    this.containerWidth > 0
-      ? this.containerWidth < MOBILE_BREAKPOINT_PX
-      : typeof window !== 'undefined'
-        ? window.innerWidth < MOBILE_BREAKPOINT_PX
-        : false
-  );
+  isMobile = $derived(this.containerWidth > 0 && this.containerWidth < MOBILE_BREAKPOINT_PX);
   axis = $derived<RackAxis>(this.isMobile ? 'y' : 'x');
 
   private layout: RackLayoutResult = $derived.by(() =>
@@ -98,7 +99,6 @@ export class ModularDragController {
   private snapTween = new Tween(0);
   /** Monotonic token invalidates stale tween callbacks if cancelled or interrupted. */
   private snapToken = 0;
-  private destroyed = false;
   private rearBlockedTargets = new Set<string>();
   private lastWorldPos: Vec2 | null = null;
 
@@ -166,31 +166,14 @@ export class ModularDragController {
   );
 
   /** While dragging, highlights all valid inputs for the active source; while idle, highlights locked inputs reachable from any unlocked module. */
-  connectableNodeIds: Set<string> = $derived.by(() => {
-    const nodes = this.config.getNodes();
-    const dragSourceId = this.activeDrag?.sourceId ?? null;
-    if (dragSourceId) {
-      return new Set(
-        nodes
-          .filter((n) => canConnect(nodes, this.activePatches, dragSourceId, n.id))
-          .map((n) => n.id)
-      );
-    }
-
-    return new Set(
-      nodes
-        .filter(
-          (n) =>
-            !this.unlockedNodeIds.has(n.id) &&
-            nodes.some(
-              (src) =>
-                this.unlockedNodeIds.has(src.id) &&
-                canConnect(nodes, this.activePatches, src.id, n.id)
-            )
-        )
-        .map((n) => n.id)
-    );
-  });
+  connectableNodeIds: Set<string> = $derived.by(() =>
+    computeConnectableNodes(
+      this.config.getNodes(),
+      this.activePatches,
+      this.unlockedNodeIds,
+      this.activeDrag?.sourceId ?? null
+    )
+  );
 
   // --- Lifecycle ---
 
@@ -199,7 +182,6 @@ export class ModularDragController {
   }
 
   destroy() {
-    this.destroyed = true;
     this.cancelSnap();
     this.releasePointer();
   }
@@ -225,7 +207,14 @@ export class ModularDragController {
     if (this.activeDrag?.sourceId === sourceId && this.activeDrag.outputIndex === outputIndex) {
       return false;
     }
-    return !this.isOutputPatched(sourceId, outputIndex);
+    return !isOutputPatched(this.activePatches, sourceId, outputIndex);
+  }
+
+  getDragTargetDir(drag: DragState, sourcePort: Port): Vec2 {
+    const hoveredNode = drag.hoveredTargetId ? this.nodeMap.get(drag.hoveredTargetId) : undefined;
+    return hoveredNode
+      ? hoveredNode.ports.input.dir
+      : { x: -sourcePort.dir.x, y: -sourcePort.dir.y };
   }
 
   // --- Patch commands ---
@@ -238,7 +227,7 @@ export class ModularDragController {
     if (!sourceNode || outputIndex < 0 || outputIndex >= (sourceNode.targets?.length ?? 0)) {
       return false;
     }
-    if (this.isOutputPatched(sourceId, outputIndex)) return false;
+    if (isOutputPatched(this.activePatches, sourceId, outputIndex)) return false;
 
     this.config.onPatchesChange({
       ...this.activePatches,
@@ -257,18 +246,13 @@ export class ModularDragController {
 
   connectFirstValidTarget(sourceId: string, outputIndex: number): boolean {
     if (!this.isOutputAvailable(sourceId, outputIndex)) return false;
-    const nodes = this.config.getNodes();
-    const sourceNode = nodes.find((n) => n.id === sourceId);
-    const preferredTargetId = sourceNode?.targets?.[outputIndex];
-    if (preferredTargetId && canConnect(nodes, this.activePatches, sourceId, preferredTargetId)) {
-      return this.connect(sourceId, outputIndex, preferredTargetId);
-    }
-    for (const node of nodes) {
-      if (canConnect(nodes, this.activePatches, sourceId, node.id)) {
-        return this.connect(sourceId, outputIndex, node.id);
-      }
-    }
-    return false;
+    const targetId = findFirstValidTarget(
+      this.config.getNodes(),
+      this.activePatches,
+      sourceId,
+      outputIndex
+    );
+    return targetId ? this.connect(sourceId, outputIndex, targetId) : false;
   }
 
   // --- Drag & pointer event handlers ---
@@ -420,19 +404,25 @@ export class ModularDragController {
     this.measurements[id] = next;
   }
 
-  syncMobileScroll() {
-    const axis = this.axis;
-    const w = this.containerWidth;
-    const h = this.containerHeight;
-    // Subscribes the caller's $effect so mobile initial scroll settles once rack bounds compute.
-    void this.rackWidth;
-    void this.rackHeight;
-
+  syncMobileScroll(
+    axis: RackAxis,
+    containerWidth: number,
+    containerHeight: number,
+    rackWidth: number,
+    rackHeight: number
+  ) {
     if (axis !== 'y') {
       this.initialMobileSet = false;
       return;
     }
-    if (this.containerEl && w > 0 && h > 0 && !this.initialMobileSet) {
+    if (
+      this.containerEl &&
+      containerWidth > 0 &&
+      containerHeight > 0 &&
+      rackWidth > 0 &&
+      rackHeight > 0 &&
+      !this.initialMobileSet
+    ) {
       this.containerEl.scrollTop = this.containerEl.scrollHeight;
       this.containerEl.scrollLeft = Math.max(
         0,
@@ -443,12 +433,6 @@ export class ModularDragController {
   }
 
   // --- Private helpers ---
-
-  private isOutputPatched(sourceId: string, outputIndex: number): boolean {
-    return Object.values(this.activePatches).some(
-      (p) => p.sourceId === sourceId && p.outputIndex === outputIndex
-    );
-  }
 
   private beginPointerDrag(event: PointerEvent): Vec2 | null {
     event.stopPropagation();
@@ -539,7 +523,7 @@ export class ModularDragController {
     this.snapOrigin = origin;
     this.snapTween.set(0, { duration: 0 });
     this.snapTween.set(1, { duration, easing: cubicOut }).then(() => {
-      if (this.snapToken !== token || this.destroyed) return;
+      if (this.snapToken !== token) return;
       this.snapOrigin = null;
       this.connect(origin.sourceId, origin.outputIndex, origin.targetId);
       this.clearDragState();

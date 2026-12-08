@@ -1,23 +1,7 @@
-<script lang="ts">
-  import { JACK_LENGTH } from '$lib/modular/geometry';
-
-  let {
-    showHalo = false,
-    class: className = ''
-  }: {
-    showHalo?: boolean;
-    class?: string;
-  } = $props();
-
-  const width = JACK_LENGTH;
-  const height = 45;
-
-  const uid = $props.id();
-  const radialGradId = `jack-halo-grad-${uid}`;
-  const maskId = `jack-halo-mask-${uid}`;
-
+<script module lang="ts">
   const HALO_MASK_RADIUS = 50;
   const HALO_MASK_STEPS = 12;
+  const HALO_RAY_INDICES = Array.from({ length: 24 }, (_, i) => i);
   const haloMaskSectors = Array.from({ length: HALO_MASK_STEPS }, (_, step) => {
     const k = step + 1;
     const t = k / HALO_MASK_STEPS;
@@ -35,6 +19,25 @@
       opacity
     };
   });
+</script>
+
+<script lang="ts">
+  import { JACK_LENGTH } from '$lib/modular/geometry';
+
+  let {
+    showHalo = false,
+    class: className = ''
+  }: {
+    showHalo?: boolean;
+    class?: string;
+  } = $props();
+
+  const width = JACK_LENGTH;
+  const height = 45;
+
+  const uid = $props.id();
+  const radialGradId = `jack-halo-grad-${uid}`;
+  const maskId = `jack-halo-mask-${uid}`;
 </script>
 
 <svg
@@ -63,7 +66,7 @@
     <g transform="translate(1.5, 0)" mask="url(#{maskId})" class="pointer-events-none">
       <circle r="32" fill="#E3A857" opacity="0.16" />
       <g class="jack-halo-rays">
-        {#each Array.from({ length: 24 }, (_, i) => i) as i (i)}
+        {#each HALO_RAY_INDICES as i (i)}
           {@const isLong = i % 2 === 0}
           <path
             d={isLong

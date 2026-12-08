@@ -6,7 +6,7 @@
   import { PLUG_LENGTH } from '$lib/modular/geometry';
   import type { ModuleNode, PatchMap } from '$lib/modular/types';
   import { dirToAngleDeg } from '$lib/modular/cableGeometry';
-  import { ModularDragController } from '$lib/modular/dragController.svelte';
+  import { RackController } from '$lib/modular/rackController.svelte';
 
   let {
     nodes = [],
@@ -16,7 +16,7 @@
     patches?: PatchMap;
   } = $props();
 
-  const controller = new ModularDragController({
+  const controller = new RackController({
     getNodes: () => nodes,
     getPatches: () => patches,
     onPatchesChange: (nextPatches) => {
@@ -26,7 +26,13 @@
   onDestroy(() => controller.destroy());
 
   $effect(() => {
-    controller.syncMobileScroll();
+    controller.syncMobileScroll(
+      controller.axis,
+      controller.containerWidth,
+      controller.containerHeight,
+      controller.rackWidth,
+      controller.rackHeight
+    );
   });
 
   function handlePlugKeydown(sourceId: string, outputIndex: number, event: KeyboardEvent) {
@@ -98,18 +104,12 @@
         {@const sourcePort = sourceNode?.ports.outputs[patch.outputIndex]}
         {@const targetNode = controller.getNode(targetId)}
         {#if sourcePort && targetNode}
-          {@const hoveredNode =
-            isReconnecting && drag?.hoveredTargetId
-              ? controller.getNode(drag.hoveredTargetId)
-              : undefined}
           <PatchCable
             {targetId}
             {sourcePort}
             targetPos={isReconnecting && drag ? drag.to : targetNode.ports.input.pos}
-            targetDir={isReconnecting
-              ? hoveredNode
-                ? hoveredNode.ports.input.dir
-                : { x: -sourcePort.dir.x, y: -sourcePort.dir.y }
+            targetDir={isReconnecting && drag
+              ? controller.getDragTargetDir(drag, sourcePort)
               : targetNode.ports.input.dir}
             dragging={isReconnecting}
             scrub={isReconnecting && drag ? drag.scrub : 1}
@@ -124,15 +124,10 @@
         {@const sourceNode = controller.getNode(drag.sourceId)}
         {@const sourcePort = sourceNode?.ports.outputs[drag.outputIndex]}
         {#if sourcePort}
-          {@const hoveredNode = drag.hoveredTargetId
-            ? controller.getNode(drag.hoveredTargetId)
-            : undefined}
           <PatchCable
             {sourcePort}
             targetPos={drag.to}
-            targetDir={hoveredNode
-              ? hoveredNode.ports.input.dir
-              : { x: -sourcePort.dir.x, y: -sourcePort.dir.y }}
+            targetDir={controller.getDragTargetDir(drag, sourcePort)}
             dragging={true}
             scrub={drag.scrub}
           />

@@ -1,6 +1,7 @@
 <svelte:options namespace="svg" />
 
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { PLUG_LENGTH, PLUG_SHAFT_LENGTH } from '$lib/modular/geometry';
 
   let {
@@ -26,11 +27,13 @@
   const slideX = $derived(PLUG_SHAFT_LENGTH * p);
   const isFullyInserted = $derived(p >= 0.98);
 
-  let wasInserted = $state(false);
+  let wasInserted = false;
   $effect(() => {
-    const fullyIn = animate && p >= 0.98;
+    const fullyIn = animate && isFullyInserted;
     if (fullyIn && !wasInserted) {
-      animKey++;
+      untrack(() => {
+        animKey++;
+      });
     }
     wasInserted = fullyIn;
   });
