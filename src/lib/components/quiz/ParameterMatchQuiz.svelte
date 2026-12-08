@@ -1,31 +1,7 @@
 <script lang="ts">
-    import type { Snippet } from "svelte";
-    import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
     import Quiz from "$lib/components/quiz/Quiz.svelte";
     import { evaluateParameters } from "$lib/quiz/matching";
-    import type { MatchEvaluation, ParameterSpec, QuizAudioMode } from "$lib/quiz/types";
-
-    type AudioOverlayMode = "neither" | "left" | "right" | "both" | "none" | boolean;
-
-    interface SlotContext {
-        outputNode: RoutedAudioNode | null;
-        silentOutputNode: RoutedAudioNode | null;
-    }
-
-    interface Props {
-        question: string | Snippet;
-        parameters: readonly ParameterSpec<any>[];
-        actuals: Record<string, unknown>;
-        example: Snippet<[SlotContext]>;
-        controls: Snippet<[SlotContext]>;
-        showDirectionHints?: boolean;
-        audioMode?: QuizAudioMode;
-        audioOverlay?: AudioOverlayMode;
-        prev?: string | null;
-        next?: string | null;
-        onCorrect?: () => void;
-        onIncorrect?: (evaluation: MatchEvaluation) => void;
-    }
+    import type { MatchEvaluation, ParameterMatchQuizProps } from "$lib/quiz/types";
 
     let {
         question,
@@ -40,7 +16,7 @@
         next,
         onCorrect,
         onIncorrect
-    }: Props = $props();
+    }: ParameterMatchQuizProps = $props();
 
     let evaluation = $state<MatchEvaluation | null>(null);
 

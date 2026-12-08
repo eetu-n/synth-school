@@ -10,96 +10,48 @@
 </script>
 
 <script lang="ts">
-    import type { Snippet } from "svelte";
-    import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-    import type CascadingFilterNode from "$lib/audio/nodes/CascadingFilterNode";
-    import Noise from "$lib/components/audio/Noise.svelte";
     import Filter from "$lib/components/audio/nodes/Filter.svelte";
-    import MultipleChoice from "$lib/components/quiz/MultipleChoice.svelte";
+    import NoiseNode from "$lib/components/audio/nodes/Noise.svelte";
+    import AudioCompareQuiz from "$lib/components/quiz/AudioCompareQuiz.svelte";
     import Frequency from "$lib/components/ui/viz/Frequency.svelte";
-    import type { QuizOption } from "$lib/quiz/types";
+    import type { AudioCompareContext, AudioCompareQuizProps } from "$lib/quiz/types";
 
-    type QuestionContent = string | Snippet;
-
-    interface Props {
-        question: QuestionContent | QuestionContent[];
-        options: QuizOption<FilterOption>[] | QuizOption<FilterOption>[][];
+    interface Props extends Omit<AudioCompareQuizProps<FilterOption>, "audio" | "extra"> {
         showFrequency?: boolean;
         showFilterCurve?: boolean;
-        control?: "button" | "toggle";
-        shuffleAnswers?: boolean;
-        prev?: string | null;
-        next?: string | null;
-        onCorrect?: () => void;
-        onIncorrect?: (selected: QuizOption<FilterOption>) => void;
     }
 
     const EMPTY_LINE_DATA: { f: number; value: number }[] = [];
 
     let {
-        question,
-        options,
         showFrequency = false,
         showFilterCurve = true,
-        control = "button",
-        shuffleAnswers = true,
-        prev,
-        next,
-        onCorrect,
-        onIncorrect
+        ...quizProps
     }: Props = $props();
 
-    let filterNodes = $state<Record<string, CascadingFilterNode | null>>({});
-    let filterLineData = $state<Record<string, { f: number; value: number }[]>>({});
-    let playing = $state<Record<string, boolean>>({});
-
-    function getActiveLineData(roundIndex: number): { f: number; value: number }[] {
-        if (!showFilterCurve) return EMPTY_LINE_DATA;
-        const prefix = `${roundIndex}:`;
-        for (const [key, isPlaying] of Object.entries(playing)) {
-            if (isPlaying && key.startsWith(prefix)) {
-                return filterLineData[key] ?? EMPTY_LINE_DATA;
-            }
-        }
-        return EMPTY_LINE_DATA;
-    }
+    let lineData = $state<{ f: number; value: number }[]>(EMPTY_LINE_DATA);
 </script>
 
-{#snippet frequencyExtra({ outputNode, roundIndex }: { outputNode: RoutedAudioNode | null; roundIndex: number })}
+{#snippet frequencyExtra({ isPlaying, outputNode }: AudioCompareContext<FilterOption>)}
     <Frequency
         inputNode={outputNode}
-        lineData={getActiveLineData(roundIndex)}
+        lineData={isPlaying && showFilterCurve ? lineData : EMPTY_LINE_DATA}
     />
 {/snippet}
 
-<MultipleChoice
-    audioMode="audible"
-    {question}
-    {options}
-    {shuffleAnswers}
-    {prev}
-    {next}
-    {onCorrect}
-    {onIncorrect}
+<AudioCompareQuiz
+    {...quizProps}
     extra={showFrequency ? frequencyExtra : undefined}
 >
-    {#snippet optionView({ option, roundIndex, outputNode })}
-        {@const nodeKey = `${roundIndex}:${option.id}`}
-        <div class="flex flex-col items-center gap-2">
-            <Noise
-                {control}
-                bind:isPlaying={() => playing[nodeKey] ?? false, (v) => (playing[nodeKey] = v)}
-                outputNode={filterNodes[nodeKey] ?? null}
-            />
-            <Filter
-                type={option.value?.type ?? "lowpass"}
-                cutoff={option.value?.cutoff ?? 1000}
-                q={option.value?.q ?? 1}
-                slope={option.value?.slope ?? 1}
-                bind:node={() => filterNodes[nodeKey] ?? null, (v) => (filterNodes[nodeKey] = v)}
-                bind:lineData={() => filterLineData[nodeKey] ?? EMPTY_LINE_DATA, (v) => (filterLineData[nodeKey] = v)}
-                {outputNode}
-            />
-        </div>
+    {#snippet audio({ isPlaying, lastActiveOption })}
+        <Filter
+            type={lastActiveOption?.value?.type ?? "lowpass"}
+            cutoff={lastActiveOption?.value?.cutoff ?? 1000}
+            q={lastActiveOption?.value?.q ?? 1}
+            slope={lastActiveOption?.value?.slope ?? 1}
+            bind:lineData
+        >
+            <NoiseNode playing={isPlaying} />
+        </Filter>
     {/snippet}
-</MultipleChoice>
+</AudioCompareQuiz>

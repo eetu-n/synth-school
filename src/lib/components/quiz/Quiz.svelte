@@ -1,22 +1,21 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
+    import { setAudioOutput } from "$lib/audio/framework/audioOutputContext";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
     import { useSilentSink } from "$lib/audio/framework/useSilentSink.svelte";
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
-    import type { QuizAudioMode } from "$lib/quiz/types";
-
-    type AudioOverlayMode = "neither" | "left" | "right" | "both" | "none" | boolean;
-
-    interface QuizAudioContext {
-        outputNode: RoutedAudioNode | null;
-        silentOutputNode: RoutedAudioNode | null;
-    }
+    import type {
+        QuizAudioContext,
+        QuizAudioMode,
+        QuizAudioOverlayMode,
+        QuizQuestionContent
+    } from "$lib/quiz/types";
 
     interface Props {
-        question: string | Snippet;
+        question: QuizQuestionContent;
         audioMode?: QuizAudioMode;
-        audioOverlay?: AudioOverlayMode;
+        audioOverlay?: QuizAudioOverlayMode;
         leftHeading?: string;
         rightHeading?: string;
         leftTabTitle?: string;
@@ -56,8 +55,13 @@
         audioMode === "audible" || audioMode === "both" ? audioState.preMasterNode : null
     );
     let silentOutputNode = $derived<RoutedAudioNode | null>(silentSink.current);
+    let defaultAudioOutput = $derived<RoutedAudioNode | null>(
+        audioMode === "silent" ? silentOutputNode : outputNode
+    );
 
-    const defaultOverlay = $derived<AudioOverlayMode>(
+    setAudioOutput(() => defaultAudioOutput);
+
+    const defaultOverlay = $derived<QuizAudioOverlayMode>(
         audioMode === "both" ? "both" : audioMode === "none" ? "neither" : "right"
     );
     const resolvedOverlay = $derived(audioOverlay ?? defaultOverlay);

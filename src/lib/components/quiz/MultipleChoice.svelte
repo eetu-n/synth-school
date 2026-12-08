@@ -1,52 +1,16 @@
 <script lang="ts" generics="T = unknown">
-    import { untrack, type Snippet } from "svelte";
-    import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
+    import { untrack } from "svelte";
     import Quiz from "$lib/components/quiz/Quiz.svelte";
     import { optionLabel, shuffleItems } from "$lib/quiz/matching";
-    import type { QuizOption } from "$lib/quiz/types";
-
-    type AudioOverlayMode = "neither" | "left" | "right" | "both" | "none" | boolean;
-    type QuestionContent = string | Snippet;
-
-    interface MultipleChoiceOption<TValue> extends QuizOption<TValue> {
-        content?: string | Snippet;
-    }
-
-    type OptionsInput<TValue> = MultipleChoiceOption<TValue>[] | MultipleChoiceOption<TValue>[][];
-
-    interface OptionViewContext<TValue> {
-        option: MultipleChoiceOption<TValue>;
-        label: string;
-        index: number;
-        roundIndex: number;
-        outputNode: RoutedAudioNode | null;
-        isSelected: boolean;
-        isSubmitted: boolean;
-        isCorrect: boolean;
-    }
-
-    interface BodyExtraContext {
-        outputNode: RoutedAudioNode | null;
-        silentOutputNode: RoutedAudioNode | null;
-        roundIndex: number;
-    }
-
-    interface Props {
-        question: QuestionContent | QuestionContent[];
-        options: OptionsInput<T>;
-        optionView?: Snippet<[OptionViewContext<T>]>;
-        extra?: Snippet<[BodyExtraContext]>;
-        audioMode?: "none" | "audible" | "silent";
-        audioOverlay?: AudioOverlayMode;
-        shuffleAnswers?: boolean;
-        prev?: string | null;
-        next?: string | null;
-        onCorrect?: () => void;
-        onIncorrect?: (selected: MultipleChoiceOption<T>) => void;
-    }
+    import type {
+        MultipleChoiceOption,
+        MultipleChoiceOptionsInput,
+        MultipleChoiceProps,
+        QuizAudioContext
+    } from "$lib/quiz/types";
 
     // Normalize flat Option[] or nested Option[][] into Option[][] so multi-round state handles both uniformly
-    function normalizeRounds<TValue>(input: OptionsInput<TValue>): MultipleChoiceOption<TValue>[][] {
+    function normalizeRounds<TValue>(input: MultipleChoiceOptionsInput<TValue>): MultipleChoiceOption<TValue>[][] {
         if (input.length === 0) return [[]];
         return Array.isArray(input[0])
             ? (input as MultipleChoiceOption<TValue>[][])
@@ -58,6 +22,9 @@
         options,
         optionView,
         extra,
+        children,
+        interactiveOptions = true,
+        currentRound = $bindable(0),
         audioMode = "none",
         audioOverlay,
         shuffleAnswers = true,
@@ -65,12 +32,11 @@
         next,
         onCorrect,
         onIncorrect
-    }: Props = $props();
+    }: MultipleChoiceProps<T> = $props();
 
     const rounds = $derived(normalizeRounds(options));
     const totalRounds = $derived(rounds.length);
 
-    let currentRound = $state(0);
     let allCompleted = $state(false);
     let orderedIds = $state<Array<string | number>>([]);
     let selectedId = $state<string | number | null>(null);
@@ -165,10 +131,18 @@
     </div>
 {/snippet}
 
-{#snippet renderBody(ctx: { outputNode: RoutedAudioNode | null; silentOutputNode: RoutedAudioNode | null })}
+{#snippet renderBody(ctx: QuizAudioContext)}
     {@const cardOutputNode = audioMode === "silent" ? ctx.silentOutputNode : ctx.outputNode}
     <div class="flex-1 min-h-0 overflow-y-auto flex flex-col pr-2">
         <div class="w-full my-auto flex flex-col gap-4">
+            {#if children}
+                {@render children({
+                    outputNode: cardOutputNode,
+                    silentOutputNode: ctx.silentOutputNode,
+                    roundIndex: currentRound
+                })}
+            {/if}
+
             <div
                 class="grid grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 w-full mx-auto
                     {displayOptions.length <= 2 ? 'max-w-xl' : ''}"
@@ -180,7 +154,7 @@
                     {@const isCorrect = isSubmitted && Boolean(option.isCorrect)}
                     {@const isWrong = isSubmitted && isSelected && !option.isCorrect}
 
-                    {#if optionView}
+                    {#if optionView && interactiveOptions}
                         <div
                             class="relative flex flex-col p-5 rounded-2xl border-2 transition-all min-h-[160px] w-full
                                 {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
@@ -231,7 +205,18 @@
                             </div>
 
                             <div class="text-lg font-medium leading-relaxed w-full">
-                                {#if typeof option.content === "string"}
+                                {#if optionView}
+                                    {@render optionView({
+                                        option,
+                                        label,
+                                        index,
+                                        roundIndex: currentRound,
+                                        outputNode: cardOutputNode,
+                                        isSelected,
+                                        isSubmitted,
+                                        isCorrect
+                                    })}
+                                {:else if typeof option.content === "string"}
                                     <span>{option.content}</span>
                                 {:else if option.content}
                                     {@render option.content()}
