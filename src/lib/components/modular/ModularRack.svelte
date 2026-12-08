@@ -7,18 +7,24 @@
   import type { ModuleNode, PatchMap } from '$lib/modular/types';
   import { dirToAngleDeg } from '$lib/modular/cableGeometry';
   import { RackController } from '$lib/modular/rackController.svelte';
+  import { getDevMode } from '$lib/utils/devMode.svelte';
 
   let {
     nodes = [],
-    patches = $bindable({})
+    patches = $bindable({}),
+    unlockAll
   }: {
     nodes: ModuleNode[];
     patches?: PatchMap;
+    unlockAll?: boolean;
   } = $props();
+
+  const devMode = getDevMode();
 
   const controller = new RackController({
     getNodes: () => nodes,
     getPatches: () => patches,
+    getUnlockAll: () => unlockAll ?? devMode.unlocked,
     onPatchesChange: (nextPatches) => {
       patches = nextPatches;
     }

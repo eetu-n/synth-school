@@ -53,6 +53,7 @@ interface SnapOrigin {
 export interface RackControllerConfig {
   getNodes: () => ModuleNode[];
   getPatches: () => PatchMap;
+  getUnlockAll?: () => boolean;
   onPatchesChange: (patches: PatchMap) => void;
 }
 
@@ -161,9 +162,13 @@ export class RackController {
     return this.activePatches;
   });
 
-  unlockedNodeIds: Set<string> = $derived.by(() =>
-    computeUnlockedNodes(this.config.getNodes(), this.effectivePatches)
-  );
+  unlockedNodeIds: Set<string> = $derived.by(() => {
+    const nodes = this.config.getNodes();
+    if (this.config.getUnlockAll?.()) {
+      return new Set(nodes.map((n) => n.id));
+    }
+    return computeUnlockedNodes(nodes, this.effectivePatches);
+  });
 
   /** While dragging, highlights all valid inputs for the active source; while idle, highlights locked inputs reachable from any unlocked module. */
   connectableNodeIds: Set<string> = $derived.by(() =>

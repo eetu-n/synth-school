@@ -1,10 +1,13 @@
 <script lang="ts">
-    import { browser } from '$app/environment';
+    import { browser, dev } from '$app/environment';
+    import { page } from '$app/stores';
     import "../app.css"
     import favicon from "$lib/assets/favicon.svg";
     import AudioContextManager from "$lib/audio/framework/AudioContextManager.svelte";
     import MasterMixer from "$lib/components/audio/MasterMixer.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
+    import DevUnlockToggle from "$lib/components/ui/layout/DevUnlockToggle.svelte";
+    import { createDevModeContext } from "$lib/utils/devMode.svelte";
     import { themeState } from "$lib/utils/theme.svelte";
 
     import closeIcon from '$lib/assets/angle-up.svg?raw';
@@ -13,6 +16,12 @@
 
     let { children } = $props();
     let headerExpanded = $state(true);
+
+    const devMode = createDevModeContext($page.url.searchParams);
+
+    $effect(() => {
+        devMode.syncFromSearchParams($page.url.searchParams);
+    });
 
     $effect(() => {
         themeState.init();
@@ -45,19 +54,24 @@
                     {/if}
                 </div>
 
-                <button 
-                    onclick={() => themeState.toggle()}
-                    class="p-2 rounded-full transition-colors duration-200 bg-transparent text-gray-300 hover:bg-white/10"
-                    aria-label="Toggle dark mode"
-                >
-                    <div class="w-5 h-5 fill-current text-white">
-                        {#if themeState.darkMode}
-                            {@html sunIcon}
-                        {:else}
-                            {@html moonIcon}
-                        {/if}
-                    </div>
-                </button>
+                <div class="flex items-center gap-3">
+                    {#if dev}
+                        <DevUnlockToggle />
+                    {/if}
+                    <button 
+                        onclick={() => themeState.toggle()}
+                        class="p-2 rounded-full transition-colors duration-200 bg-transparent text-gray-300 hover:bg-white/10"
+                        aria-label="Toggle dark mode"
+                    >
+                        <div class="w-5 h-5 fill-current text-white">
+                            {#if themeState.darkMode}
+                                {@html sunIcon}
+                            {:else}
+                                {@html moonIcon}
+                            {/if}
+                        </div>
+                    </button>
+                </div>
             </div>
         </div>
     </header>

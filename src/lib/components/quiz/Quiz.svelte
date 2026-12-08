@@ -9,6 +9,7 @@
     import LessonNavigation from "$lib/components/ui/layout/LessonNavigation.svelte";
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
     import { resolveLessonNavigation } from "$lib/curriculum/lessonNavigation";
+    import { getDevMode } from "$lib/utils/devMode.svelte";
     import type {
         QuizAudioContext,
         QuizAudioMode,
@@ -76,7 +77,9 @@
     const wrapLeft = $derived(resolvedOverlay === "left");
     const wrapRight = $derived(resolvedOverlay === "right");
 
-    const nav = $derived(resolveLessonNavigation($page.url.pathname, prev, passed ? next : null));
+    const devMode = getDevMode();
+    const canAdvance = $derived(passed || devMode.unlocked);
+    const nav = $derived(resolveLessonNavigation($page.url.pathname, prev, canAdvance ? next : null));
     const nextClass = $derived(
         passed ? "animate-bounce-horizontal text-primary hover:bg-primary/10" : ""
     );
@@ -208,7 +211,7 @@
         rightSide={rightSideSnippet}
         audioOverlay={resolvedOverlay}
         {prev}
-        next={passed ? next : null}
+        next={canAdvance ? next : null}
         {leftTabTitle}
         {rightTabTitle}
         {nextClass}
