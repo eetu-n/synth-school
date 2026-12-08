@@ -2,6 +2,7 @@
   import { Line } from 'svelte-chartjs';
   import '$lib/utils/chartSetup';
   import { browser } from '$app/environment';
+  import { themeState } from '$lib/utils/theme.svelte';
 
   interface Props {
     signal: number[] | ((t: number) => number);
@@ -29,22 +30,7 @@
     maxY = 1.2
   }: Props = $props();
 
-  let chartContainer: HTMLDivElement;
-
-  let primaryTextColor = $state('#1e293b');
-  let secondaryTextColor = $state('#64748b');
-  let signalColor = $state('#e87953');
-  let gridColor = $state('#e2e8f0');
-
-  $effect(() => {
-    if (chartContainer) {
-      const styles = window.getComputedStyle(chartContainer);
-      primaryTextColor = styles.getPropertyValue('--color-text-primary').trim();
-      secondaryTextColor = styles.getPropertyValue('--color-text-secondary').trim();
-      signalColor = color || styles.getPropertyValue('--color-signal-actual').trim() || styles.getPropertyValue('--color-primary').trim();
-      gridColor = styles.getPropertyValue('--color-grid').trim() || styles.getPropertyValue('--color-border').trim();
-    }
-  });
+  const signalColor = $derived(color || themeState.colors.signalActual);
 
   let chartData = $derived.by(() => {
     const data = [];
@@ -97,11 +83,11 @@
             max: duration,
             ticks: {
                 display: showAxisLabels,
-                color: secondaryTextColor,
+                color: themeState.colors.textSecondary,
                 font: { size: 10 }
             },
             grid: {
-                color: gridColor,
+                color: themeState.colors.grid,
                 drawTicks: false
             },
             border: { display: false }
@@ -111,11 +97,11 @@
             max: maxY,
             ticks: {
                 display: showAxisLabels,
-                color: secondaryTextColor,
+                color: themeState.colors.textSecondary,
                 font: { size: 10 }
             },
             grid: {
-                color: gridColor,
+                color: themeState.colors.grid,
                 drawTicks: false
             },
             border: { display: false }
@@ -124,7 +110,7 @@
   });
 </script>
 
-<div class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col" bind:this={chartContainer}>
+<div class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col">
   {#if showLabels && label}
     <div class="flex justify-center items-start space-x-8 mb-6">
       <div class="flex flex-col items-center">

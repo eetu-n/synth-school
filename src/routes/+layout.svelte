@@ -5,6 +5,7 @@
     import AudioContextManager from "$lib/audio/framework/AudioContextManager.svelte";
     import MasterMixer from "$lib/components/audio/MasterMixer.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
+    import { themeState } from "$lib/utils/theme.svelte";
 
     import closeIcon from '$lib/assets/angle-up.svg?raw';
     import sunIcon from '$lib/assets/sun.svg?raw';
@@ -12,25 +13,9 @@
 
     let { children } = $props();
     let headerExpanded = $state(true);
-    let darkMode = $state(true);
 
-    // Initial load from localStorage or current state of html.dark
     $effect(() => {
-        if (browser) {
-            // Check if the html element already has 'dark' (set by our script in app.html)
-            darkMode = document.documentElement.classList.contains('dark');
-        }
-    });
-
-    // Sync state changes to DOM and localStorage
-    $effect(() => {
-        if (darkMode) {
-            document.documentElement.classList.add('dark');
-            localStorage.setItem('theme', 'dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-            localStorage.setItem('theme', 'light');
-        }
+        themeState.init();
     });
 </script>
 
@@ -61,12 +46,12 @@
                 </div>
 
                 <button 
-                    onclick={() => darkMode = !darkMode}
+                    onclick={() => themeState.toggle()}
                     class="p-2 rounded-full transition-colors duration-200 bg-transparent text-gray-300 hover:bg-white/10"
                     aria-label="Toggle dark mode"
                 >
                     <div class="w-5 h-5 fill-current text-white">
-                        {#if darkMode}
+                        {#if themeState.darkMode}
                             {@html sunIcon}
                         {:else}
                             {@html moonIcon}

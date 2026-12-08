@@ -3,6 +3,7 @@
     import HSlider from "$lib/components/ui/inputs/HSlider.svelte";
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
     import Katex from "$lib/components/ui/text/Katex.svelte"
+    import { getAliasedFrequency } from "$lib/utils/aliasing";
 
     let frequency:      number  = $state(7.5);
     let sampleRate:     number  = $state(10);
@@ -11,7 +12,7 @@
     // Printable values
     let fo:             string  = $derived(frequency.toFixed(2));
     let fn:             string  = $derived(nyquist.toFixed(2));
-    let fa:             string  = $derived((nyquist - Math.abs(nyquist - frequency)).toFixed(2));
+    let fa:             string  = $derived(Math.abs(getAliasedFrequency(frequency, sampleRate)).toFixed(2));
     let diff:           string  = $derived(Math.abs(nyquist - frequency).toFixed(2));
 
     let showOriginal:   boolean = $state(true);

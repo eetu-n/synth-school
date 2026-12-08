@@ -2,6 +2,8 @@
   import { Line } from 'svelte-chartjs';
   import '$lib/utils/chartSetup';
   import { browser } from '$app/environment';
+  import { themeState } from '$lib/utils/theme.svelte';
+  import { getAliasedFrequency } from '$lib/utils/aliasing';
 
   interface Props {
     frequency?: number;
@@ -27,39 +29,10 @@
     showAxisLabels = true
   }: Props = $props();
 
-  let chartContainer: HTMLDivElement;
-
-  let primaryTextColor = $state('#1e293b');
-  let secondaryTextColor = $state('#64748b');
-  let secondaryColor = $state('#1fb0a8');
-  let signalActualColor = $state('#e87953');
-  let signalAliasedColor = $state('#3b82f6');
-  let gridColor = $state('#e2e8f0');
-
-  $effect(() => {
-    if (chartContainer) {
-      const styles = window.getComputedStyle(chartContainer);
-      primaryTextColor = styles.getPropertyValue('--color-text-primary').trim();
-      secondaryTextColor = styles.getPropertyValue('--color-text-secondary').trim();
-      secondaryColor = styles.getPropertyValue('--color-primary').trim();
-      signalActualColor = styles.getPropertyValue('--color-signal-actual').trim();
-      signalAliasedColor = styles.getPropertyValue('--color-signal-aliased').trim();
-      gridColor = styles.getPropertyValue('--color-grid').trim() || styles.getPropertyValue('--color-border').trim();
-    }
-  });
-
   let aliasedFreq = $derived(getAliasedFrequency(frequency, sampleRate));
 
-  function getAliasedFrequency(f: number, fs: number): number {
-    const nyquist = fs / 2;
-    let relativeFreq = ((f % fs) + fs) % fs;
-
-    return relativeFreq > nyquist 
-        ? relativeFreq - fs 
-        : relativeFreq;
-  }
-
   let chartData = $derived.by(() => {
+    const colors = themeState.colors;
     const highFreqData = [];
     const aliasedData = [];
     const samplesData = [];
@@ -82,8 +55,8 @@
       datasets.push({
         label: `Original${showValues ? ` (${Number(frequency.toFixed(2))} Hz)` : ''}`,
         data: highFreqData,
-        borderColor: signalActualColor,
-        backgroundColor: signalActualColor,
+        borderColor: colors.signalActual,
+        backgroundColor: colors.signalActual,
         borderWidth: 2.5,
         pointRadius: 0,
         tension: 0,
@@ -94,8 +67,8 @@
       datasets.push({
         label: `Aliased Signal${showValues ? ` (${Number(Math.abs(aliasedFreq).toFixed(2))} Hz)` : ''}`,
         data: aliasedData,
-        borderColor: signalAliasedColor,
-        backgroundColor: signalAliasedColor,
+        borderColor: colors.signalAliased,
+        backgroundColor: colors.signalAliased,
         borderWidth: 2,
         borderDash: [5, 5],
         pointRadius: 0,
@@ -107,8 +80,8 @@
       datasets.push({
         label: `Samples${showValues ? ` (${Number(sampleRate.toFixed(2))} Hz)` : ''}`,
         data: samplesData,
-        backgroundColor: secondaryColor,
-        borderColor: secondaryColor,
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
         pointRadius: 5,
         showLine: false,
         order: 1
@@ -137,11 +110,11 @@
             max: duration,
             ticks: {
                 display: showAxisLabels,
-                color: secondaryTextColor,
+                color: themeState.colors.textSecondary,
                 font: { size: 10 }
             },
             grid: {
-                color: gridColor,
+                color: themeState.colors.grid,
                 drawTicks: false
             },
             border: { display: false }
@@ -151,11 +124,11 @@
             max: 1.2,
             ticks: {
                 display: showAxisLabels,
-                color: secondaryTextColor,
+                color: themeState.colors.textSecondary,
                 font: { size: 10 }
             },
             grid: {
-                color: gridColor,
+                color: themeState.colors.grid,
                 drawTicks: false
             },
             border: { display: false }
@@ -164,13 +137,13 @@
   });
 </script>
 
-<div class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col" bind:this={chartContainer}>
+<div class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col">
   {#if showLabels}
     <div class="flex justify-center items-start space-x-8 mb-6">
       {#if showSamples}
         <div class="flex flex-col items-center">
           <div class="flex items-center space-x-2 mb-1">
-            <div class="w-6 h-2 rounded-sm" style="background-color: {secondaryColor}"></div>
+            <div class="w-6 h-2 rounded-sm" style="background-color: {themeState.colors.primary}"></div>
             <span class="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Samples</span>
           </div>
           {#if showValues}
@@ -181,7 +154,7 @@
       {#if showOriginal}
         <div class="flex flex-col items-center">
           <div class="flex items-center space-x-2 mb-1">
-            <div class="w-6 h-2 rounded-sm" style="background-color: {signalActualColor}"></div>
+            <div class="w-6 h-2 rounded-sm" style="background-color: {themeState.colors.signalActual}"></div>
             <span class="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Original</span>
           </div>
           {#if showValues}
@@ -192,7 +165,7 @@
       {#if showAliased && Math.abs(aliasedFreq - frequency) > 0.001}
         <div class="flex flex-col items-center">
           <div class="flex items-center space-x-2 mb-1">
-            <div class="w-6 h-2 rounded-sm" style="background-color: {signalAliasedColor}"></div>
+            <div class="w-6 h-2 rounded-sm" style="background-color: {themeState.colors.signalAliased}"></div>
             <span class="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Aliased</span>
           </div>
           {#if showValues}

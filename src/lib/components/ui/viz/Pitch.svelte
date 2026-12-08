@@ -3,6 +3,7 @@
     import { getAutomationSources } from "$lib/audio/framework/useAutomationNode.svelte";
     import type OscNode from "$lib/audio/nodes/OscNode";
     import { useDpr } from "$lib/utils/dpr.svelte";
+    import { themeState } from "$lib/utils/theme.svelte";
 
     interface Props {
         oscNode?: OscNode | null;
@@ -68,6 +69,7 @@
     let envSource: AudioNode | null = null;
 
     let history: PitchSample[] = [];
+    let historyHead = 0;
     let lastSampleTime: number | null = null;
     let drawFrameId: number | null = null;
 
@@ -195,8 +197,12 @@
         }
 
         const cutoff = now - durationSec - 0.1;
-        while (history.length > 0 && history[0].t < cutoff) {
-            history.shift();
+        while (historyHead < history.length && history[historyHead].t < cutoff) {
+            historyHead++;
+        }
+        if (historyHead > 256 && historyHead * 2 >= history.length) {
+            history = history.slice(historyHead);
+            historyHead = 0;
         }
     }
 
@@ -215,17 +221,13 @@
         context.save();
         context.scale(dpr.current, dpr.current);
 
-        const style = getComputedStyle(canvas);
-        const surfaceColor = style.getPropertyValue("--color-surface").trim() || "#1e293b";
-        const gridColor = style.getPropertyValue("--color-grid").trim() || "#475569";
-        const signalColor = style.getPropertyValue("--color-primary").trim() || "#2dd4bf";
-        const labelColor = style.getPropertyValue("--color-text-secondary").trim() || "#94a3b8";
+        const colors = themeState.colors;
 
-        context.fillStyle = surfaceColor;
+        context.fillStyle = colors.surface;
         context.fillRect(0, 0, width, height);
 
         // Scrolling vertical 1-second grid lines
-        context.strokeStyle = gridColor;
+        context.strokeStyle = colors.grid;
         context.lineWidth = 1;
         context.globalAlpha = 0.45;
         const firstSec = Math.ceil(now - durationSec);
@@ -246,7 +248,7 @@
             if (mark.hz < safeMinHz * 0.99 || mark.hz > safeMaxHz * 1.01) continue;
             const y = height * (1 - Math.log2(mark.hz / safeMinHz) / logRange);
 
-            context.strokeStyle = gridColor;
+            context.strokeStyle = colors.grid;
             context.lineWidth = mark.major ? 1.5 : 1;
             context.globalAlpha = mark.major ? 0.65 : 0.35;
             context.beginPath();
@@ -255,24 +257,25 @@
             context.stroke();
 
             context.globalAlpha = mark.major ? 0.85 : 0.55;
-            context.fillStyle = labelColor;
+            context.fillStyle = colors.textSecondary;
             const labelY = Math.max(10, Math.min(height - 8, y));
             context.fillText(mark.label, 6, labelY);
         }
 
         context.globalAlpha = 1.0;
 
-        if (history.length > 0) {
+        if (historyHead < history.length) {
             context.beginPath();
-            context.strokeStyle = signalColor;
+            context.strokeStyle = colors.primary;
             context.lineWidth = 2.5;
             context.lineJoin = "round";
             context.lineCap = "round";
             context.shadowBlur = 6;
-            context.shadowColor = signalColor;
+            context.shadowColor = colors.primary;
 
             let inSegment = false;
-            for (const sample of history) {
+            for (let i = historyHead; i < history.length; i++) {
+                const sample = history[i];
                 if (sample.hz === null) {
                     inSegment = false;
                     continue;
@@ -296,6 +299,7 @@
     $effect(() => {
         void oscNode;
         history = [];
+        historyHead = 0;
         lastSampleTime = null;
     });
 
@@ -311,19 +315,11 @@
 
     $effect(() => {
         const osc = oscNode;
-        // Re-render idle grid when canvas dimensions or axis range change
-        void canvas;
-        void w;
-        void h;
-        void dpr.current;
-        void durationSec;
-        void minHz;
-        void maxHz;
-
         if (!osc) {
             drawFrame(0);
             return;
         }
+        if (!canvas) return;
 
         let active = true;
         function tick() {
