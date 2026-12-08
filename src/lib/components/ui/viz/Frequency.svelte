@@ -2,6 +2,7 @@
     import type RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
     import { useAudioAnalyser } from '$lib/audio/framework/useAudioAnalyser.svelte';
     import { useDpr } from '$lib/utils/dpr.svelte';
+    import { themeState } from '$lib/utils/theme.svelte';
 
     let { 
         inputNode = null,
@@ -24,18 +25,56 @@
         fftSize: 2 ** 14,
         smoothingTimeConstant: 0.8
     });
-    let drawVisual: number;
+    let drawVisual = 0;
 
     const fMin = 20;
     const fMax = 20000;
+    const freqRatio = fMax / fMin;
+    const logRange = Math.log10(freqRatio);
     const labels = [
         { f: 100, text: "100Hz" },
         { f: 1000, text: "1kHz" },
         { f: 10000, text: "10kHz" }
     ];
 
+    const VERTICAL_GRID_LINES = (() => {
+        const lines: Array<{ normX: number; isMajor: boolean }> = [];
+        for (let decade = 10; decade <= 10000; decade *= 10) {
+            for (let i = 1; i <= 9; i++) {
+                const f = decade * i;
+                if (f < fMin || f > fMax) continue;
+                lines.push({
+                    normX: Math.log10(f / fMin) / logRange,
+                    isMajor: i === 1 && (decade === 100 || decade === 1000 || decade === 10000)
+                });
+            }
+        }
+        return lines;
+    })();
+
+    const columnBins = $derived.by(() => {
+        const colCount = Math.max(0, Math.ceil(w));
+        const start = new Int32Array(colCount);
+        const end = new Int32Array(colCount);
+        const fftSize = audio.audioNode?.fftSize ?? 0;
+        const binScale = fftSize > 0 ? fftSize / audio.sampleRate : 0;
+
+        if (colCount > 0 && w > 0 && binScale > 0) {
+            for (let x = 0; x < colCount; x++) {
+                const f1 = fMin * Math.pow(freqRatio, x / w);
+                const f2 = fMin * Math.pow(freqRatio, (x + 1) / w);
+                const i1 = Math.floor(f1 * binScale);
+                const i2 = Math.ceil(f2 * binScale);
+                start[x] = i1;
+                end[x] = Math.max(i1 + 1, i2);
+            }
+        }
+
+        return { start, end };
+    });
+
     function getXPos(f: number): string {
-        const x = 100 * (Math.log10(f / fMin) / Math.log10(fMax / fMin));
+        const x = 100 * (Math.log10(f / fMin) / logRange);
         return `${x}%`;
     }
 
@@ -50,25 +89,21 @@
 
         const width = w;
         const height = h;
-        const sampleRate = audio.sampleRate;
         const bufferLength = dataArray.length;
+        const bins = columnBins;
 
         context.clearRect(0, 0, canvas.width, canvas.height);
         context.save();
         context.scale(dpr.current, dpr.current);
 
-        // Get current colors from CSS variables
-        const style = getComputedStyle(canvas);
-        const surfaceColor = style.getPropertyValue('--color-surface').trim() || '#1e293b';
-        const gridColor = style.getPropertyValue('--color-grid').trim() || '#475569';
-        const signalColor = style.getPropertyValue('--color-primary').trim() || '#2dd4bf';
+        const colors = themeState.colors;
 
         // Background
-        context.fillStyle = surfaceColor;
+        context.fillStyle = colors.surface;
         context.fillRect(0, 0, width, height);
 
         // Horizontal Grid Lines
-        context.strokeStyle = gridColor;
+        context.strokeStyle = colors.grid;
         for (let i = 1; i < 4; i++) {
             context.lineWidth = i === 2 ? 1.5 : 1; // Center line slightly thicker
             context.globalAlpha = i === 2 ? 0.7 : 0.5;
@@ -79,62 +114,50 @@
             context.stroke();
         }
         
-        // Vertical Grid Lines (Logarithmic)
-        for (let decade = 10; decade <= 10000; decade *= 10) {
-            for (let i = 1; i <= 9; i++) {
-                const f = decade * i;
-                if (f < fMin || f > fMax) continue;
-                
-                const x = width * (Math.log10(f / fMin) / Math.log10(fMax / fMin));
-                
-                // Major lines (100, 1000, 10000) are prominent
-                const isMajor = (i === 1 && (decade === 100 || decade === 1000 || decade === 10000));
-                context.lineWidth = isMajor ? 1.5 : 1;
-                context.globalAlpha = isMajor ? 0.8 : 0.4;
-                
-                context.beginPath();
+        // Vertical Grid Lines (Logarithmic), batched by weight
+        for (const isMajorBatch of [false, true]) {
+            context.lineWidth = isMajorBatch ? 1.5 : 1;
+            context.globalAlpha = isMajorBatch ? 0.8 : 0.4;
+            context.beginPath();
+            for (const line of VERTICAL_GRID_LINES) {
+                if (line.isMajor !== isMajorBatch) continue;
+                const x = width * line.normX;
                 context.moveTo(x, 0);
                 context.lineTo(x, height);
-                context.stroke();
             }
+            context.stroke();
         }
         context.globalAlpha = 1.0;
 
-        // Frequency Bars (Logarithmic)
-        context.fillStyle = signalColor;
+        // Frequency Bars (Logarithmic), batched into a single path
+        context.fillStyle = colors.primary;
         context.shadowBlur = 6;
-        context.shadowColor = signalColor;
+        context.shadowColor = colors.primary;
+        context.beginPath();
 
-        for (let x = 0; x < width; x++) {
-            const f1 = fMin * Math.pow(fMax / fMin, x / width);
-            const f2 = fMin * Math.pow(fMax / fMin, (x + 1) / width);
-            
-            const i1 = Math.floor(f1 * (audio.audioNode!.fftSize / sampleRate));
-            const i2 = Math.ceil(f2 * (audio.audioNode!.fftSize / sampleRate));
-            
+        for (let x = 0; x < width && x < bins.start.length; x++) {
+            const start = bins.start[x];
+            const end = Math.min(bins.end[x], bufferLength);
             let max = 0;
-            const start = i1;
-            const end = Math.max(i1 + 1, i2);
-            
-            for (let i = start; i < end && i < bufferLength; i++) {
+
+            for (let i = start; i < end; i++) {
                 if (dataArray[i] > max) max = dataArray[i];
             }
-            
+
             if (max > 0) {
                 const barHeight = (max / 255) * (height * 0.85);
-                context.fillRect(x, height - barHeight, 1, barHeight);
+                context.rect(x, height - barHeight, 1, barHeight);
             }
         }
+        context.fill();
 
         context.shadowBlur = 0;
-
-        const lineColor = style.getPropertyValue('--color-secondary').trim() || style.getPropertyValue('--color-signal-actual').trim() || '#f43f5e';
 
         if (lineData && lineData.length > 0) {
             // Draw 0dB Reference Line
             const y0dB = height - ((40 / 60) * height * 0.85);
             context.beginPath();
-            context.strokeStyle = style.getPropertyValue('--color-text-secondary').trim() || '#64748b';
+            context.strokeStyle = colors.textSecondary;
             context.lineWidth = 1.5;
             context.globalAlpha = 1.0;
             context.setLineDash([6, 4]);
@@ -145,18 +168,20 @@
             context.globalAlpha = 1.0;
 
             context.beginPath();
-            context.strokeStyle = lineColor;
+            context.strokeStyle = colors.secondary;
             context.lineWidth = 2.5;
             
+            let started = false;
             for (let i = 0; i < lineData.length; i++) {
                 const point = lineData[i];
                 if (point.f < fMin || point.f > fMax) continue;
                 
-                const x = width * (Math.log10(point.f / fMin) / Math.log10(fMax / fMin));
+                const x = width * (Math.log10(point.f / fMin) / logRange);
                 const y = height - (point.value * height * 0.85);
                 
-                if (i === 0) {
+                if (!started) {
                     context.moveTo(x, y);
+                    started = true;
                 } else {
                     context.lineTo(x, y);
                 }
@@ -171,17 +196,17 @@
             bandRegions.forEach(region => {
                 if (region.endF < fMin || region.startF > fMax) return;
                 
-                const startX = region.startF <= fMin ? 0 : width * (Math.log10(region.startF / fMin) / Math.log10(fMax / fMin));
-                const endX = region.endF >= fMax ? width : width * (Math.log10(region.endF / fMin) / Math.log10(fMax / fMin));
+                const startX = region.startF <= fMin ? 0 : width * (Math.log10(region.startF / fMin) / logRange);
+                const endX = region.endF >= fMax ? width : width * (Math.log10(region.endF / fMin) / logRange);
                 
                 let regionColor = "rgba(255, 255, 255, 0.6)";
                 const lowerLabel = region.label.toLowerCase();
                 if (lowerLabel.includes('passband')) {
-                    regionColor = style.getPropertyValue('--color-passband').trim() || "rgba(16, 185, 129, 0.8)";
+                    regionColor = colors.passband;
                 } else if (lowerLabel.includes('stopband')) {
-                    regionColor = style.getPropertyValue('--color-stopband').trim() || "rgba(239, 68, 68, 0.8)";
+                    regionColor = colors.stopband;
                 } else if (lowerLabel.includes('transition')) {
-                    regionColor = style.getPropertyValue('--color-transitionband').trim() || "rgba(234, 179, 8, 0.8)";
+                    regionColor = colors.transitionband;
                 }
 
                 // Draw separator lines at the boundaries (if not at edges)
@@ -222,7 +247,7 @@
         context.restore();
     }
     $effect(() => {
-        if (audio.analyser) {
+        if (audio.analyser && canvas) {
             drawVisual = requestAnimationFrame(draw);
         }
 

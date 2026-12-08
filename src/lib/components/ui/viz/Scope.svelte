@@ -2,6 +2,7 @@
     import type RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
     import { useAudioAnalyser } from '$lib/audio/framework/useAudioAnalyser.svelte';
     import { useDpr } from '$lib/utils/dpr.svelte';
+    import { themeState } from '$lib/utils/theme.svelte';
 
     interface Props {
         inputNode?: RoutedAudioNode | null;
@@ -18,36 +19,60 @@
     const effectiveScale = $derived(scaleFactor ?? scale);
 
     let canvas = $state<HTMLCanvasElement | null>(null);
-    let container = $state<HTMLDivElement | null>(null);
 
     let w = $state(800);
     let h = $state(400);
     const dpr = useDpr();
 
     const audio = useAudioAnalyser(() => inputNode, { name: "scope", fftSize: 2048 });
-    let drawVisual: number;
+    let drawVisual = 0;
+    let centeredBuf = new Float32Array(0);
 
-    function findTriggerPointWithAutocorellation(data: Float32Array): number {
-        // Find the mean to remove DC offset
+    function correlate(centered: Float32Array, offset: number, windowSize: number): number {
         let sum = 0;
-        for (let i = 0; i < data.length; i++) {
-            sum += data[i];
+        for (let i = 0; i < windowSize; i++) {
+            sum += centered[i] * centered[i + offset];
         }
+        return sum;
+    }
+
+    function findTriggerPointWithAutocorrelation(data: Float32Array): number {
+        let sum = 0;
+        let dataMin = Infinity;
+        let dataMax = -Infinity;
+        for (let i = 0; i < data.length; i++) {
+            const v = data[i];
+            sum += v;
+            if (v < dataMin) dataMin = v;
+            if (v > dataMax) dataMax = v;
+        }
+        if (dataMax - dataMin < 0.02) {
+            return 0;
+        }
+
         const mean = sum / data.length;
+        if (centeredBuf.length !== data.length) {
+            centeredBuf = new Float32Array(data.length);
+        }
+        for (let i = 0; i < data.length; i++) {
+            centeredBuf[i] = data[i] - mean;
+        }
+
+        const halfSize = Math.floor(data.length / 2);
+        const corrWindow = Math.min(512, halfSize);
+        const zeroLagCorr = correlate(centeredBuf, 0, corrWindow);
+        if (zeroLagCorr <= 0) {
+            return 0;
+        }
 
         let bestOffset = -1;
+        let bestStep = 1;
         let maxCorrelation = 0;
         let foundMinus = false;
-        const halfSize = Math.floor(data.length / 2);
 
-        for (let offset = 0; offset < halfSize; offset++) {
-            let correlation = 0;
-
-            for (let i = 0; i < halfSize; i++) {
-                const a = data[i] - mean;
-                const b = data[i + offset] - mean;
-                correlation += a * b;
-            }
+        for (let offset = 1; offset < halfSize; ) {
+            const step = offset < 64 ? 1 : offset < 256 ? 2 : 4;
+            const correlation = correlate(centeredBuf, offset, corrWindow);
 
             if (correlation < 0) {
                 foundMinus = true;
@@ -56,21 +81,41 @@
             if (foundMinus && correlation > maxCorrelation) {
                 maxCorrelation = correlation;
                 bestOffset = offset;
+                bestStep = step;
+            } else if (
+                bestOffset !== -1 &&
+                maxCorrelation > zeroLagCorr * 0.75 &&
+                correlation < maxCorrelation * 0.5
+            ) {
+                break;
+            }
+
+            offset += step;
+        }
+
+        if (bestOffset !== -1 && bestStep > 1) {
+            const refineStart = Math.max(1, bestOffset - bestStep + 1);
+            const refineEnd = Math.min(halfSize - 1, bestOffset + bestStep - 1);
+            for (let offset = refineStart; offset <= refineEnd; offset++) {
+                const correlation = correlate(centeredBuf, offset, corrWindow);
+                if (correlation > maxCorrelation) {
+                    maxCorrelation = correlation;
+                    bestOffset = offset;
+                }
             }
         }
 
-        const period = bestOffset === -1 ? 0 : bestOffset;
-        
-        if (period === 0) {
+        if (bestOffset <= 0) {
             return 0;
         }
 
         // Find min and max in the first period to determine the midpoint
-        let min = 1.0;
-        let max = -1.0;
-        for (let i = 0; i < period; i++) {
-            if (data[i] < min) min = data[i];
-            if (data[i] > max) max = data[i];
+        let min = Infinity;
+        let max = -Infinity;
+        for (let i = 0; i < bestOffset; i++) {
+            const v = data[i];
+            if (v < min) min = v;
+            if (v > max) max = v;
         }
 
         if (max - min < 0.02) {
@@ -82,7 +127,7 @@
         let maxSlope = -1;
 
         // Find the positive-going crossing of the midpoint with the steepest slope
-        for (let i = 0; i < period; i++) {
+        for (let i = 0; i < bestOffset; i++) {
             const current = data[i];
             const next = data[i + 1];
             if (current <= mid && next > mid) {
@@ -113,19 +158,15 @@
         context.save();
         context.scale(dpr.current, dpr.current);
 
-        // Get current colors from CSS variables
-        const style = getComputedStyle(canvas);
-        const surfaceColor = style.getPropertyValue('--color-surface').trim() || '#1e293b';
-        const gridColor = style.getPropertyValue('--color-grid').trim() || '#475569';
-        const signalColor = style.getPropertyValue('--color-primary').trim() || '#2dd4bf';
+        const colors = themeState.colors;
 
         // Background
-        context.fillStyle = surfaceColor;
+        context.fillStyle = colors.surface;
         context.fillRect(0, 0, width, height);
 
         // Grid
         context.lineWidth = 1;
-        context.strokeStyle = gridColor;
+        context.strokeStyle = colors.grid;
         context.globalAlpha = 0.5;
         context.beginPath();
         
@@ -144,18 +185,18 @@
         context.globalAlpha = 1.0;
 
         // Signal path
-        const triggerIndex = findTriggerPointWithAutocorellation(dataArray);
+        const triggerIndex = findTriggerPointWithAutocorrelation(dataArray);
         const drawLength = dataArray.length / 2;
         const sliceWidth = width / drawLength;
 
         context.lineWidth = 3;
-        context.strokeStyle = signalColor;
+        context.strokeStyle = colors.primary;
         context.lineJoin = 'round';
         context.lineCap = 'round';
         
         // Signal glow
         context.shadowBlur = 6;
-        context.shadowColor = signalColor;
+        context.shadowColor = colors.primary;
 
         context.beginPath();
         let x = 0;
@@ -182,8 +223,8 @@
     }
 
     $effect(() => {
-        if (audio.analyser) {
-            draw();
+        if (audio.analyser && canvas) {
+            drawVisual = requestAnimationFrame(draw);
         }
         
         return () => {
@@ -192,7 +233,7 @@
     });
 </script>
 
-<div bind:this={container} class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col">
+<div class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col">
     <div class="w-full aspect-[2/1] relative" bind:clientWidth={w} bind:clientHeight={h}>
         <canvas
             bind:this={canvas}
