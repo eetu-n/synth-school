@@ -13,7 +13,8 @@
         smooth = false,
         inputNode = null,
         outputNode = null,
-        node = $bindable<CascadingFilterNode | null>(null)
+        node = $bindable<CascadingFilterNode | null>(null),
+        lineData = $bindable<{ f: number; value: number }[]>([])
     }: {
         name?: string;
         cutoff?: number;
@@ -24,6 +25,7 @@
         inputNode?: RoutedAudioNode | null;
         outputNode?: RoutedAudioNode | null;
         node?: CascadingFilterNode | null;
+        lineData?: { f: number; value: number }[];
     } = $props();
 
     const audio = useAudioNode((ctx) => new CascadingFilterNode(name, ctx, slope), {
@@ -36,6 +38,12 @@
     });
 
     $effect(() => {
-        audio.current?.setParams({ cutoff, q, type, slope, smooth });
+        const filter = audio.current;
+        if (!filter) {
+            lineData = [];
+            return;
+        }
+        filter.setParams({ cutoff, q, type, slope, smooth });
+        lineData = filter.getLineData();
     });
 </script>
