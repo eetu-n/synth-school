@@ -274,8 +274,9 @@ export class ModularDragController {
   // --- Drag & pointer event handlers ---
 
   startNewDrag(sourceId: string, outputIndex: number, event: PointerEvent) {
+    if (event.button !== 0 || this.isPanning) return;
     this.finishSnapNow();
-    if (!this.isOutputAvailable(sourceId, outputIndex)) return;
+    if (this.activeDrag || !this.isOutputAvailable(sourceId, outputIndex)) return;
 
     const to = this.beginPointerDrag(event);
     if (!to) return;
@@ -292,7 +293,9 @@ export class ModularDragController {
   }
 
   startReconnect(targetId: string, event: PointerEvent) {
+    if (event.button !== 0 || this.isPanning) return;
     this.finishSnapNow();
+    if (this.activeDrag) return;
     const patch = this.config.getPatches()[targetId];
     const targetNode = this.nodeMap.get(targetId);
     if (!patch || !targetNode) return;
@@ -340,7 +343,7 @@ export class ModularDragController {
   }
 
   handlePointerMove(event: PointerEvent) {
-    if (!this.containerEl || this.snapOrigin) return;
+    if (!this.containerEl || this.snapOrigin || event.pointerId !== this.capturedPointerId) return;
 
     if (this.activeDrag) {
       const world = this.clientToWorld(event);
@@ -350,7 +353,8 @@ export class ModularDragController {
     }
   }
 
-  handlePointerUp() {
+  handlePointerUp(event: PointerEvent) {
+    if (event.pointerId !== this.capturedPointerId) return;
     this.releasePointer();
 
     if (this.isPanning) {
@@ -376,6 +380,18 @@ export class ModularDragController {
     } else {
       this.clearDragState();
     }
+  }
+
+  handlePointerCancel(event: PointerEvent) {
+    if (event.pointerId !== this.capturedPointerId) return;
+    this.releasePointer();
+
+    if (this.isPanning) {
+      this.isPanning = false;
+    }
+
+    if (!this.activeDrag || this.snapOrigin) return;
+    this.clearDragState();
   }
 
   handleWheel(event: WheelEvent) {
@@ -406,16 +422,22 @@ export class ModularDragController {
 
   syncMobileScroll() {
     const axis = this.axis;
+    const w = this.containerWidth;
     const h = this.containerHeight;
-    // Subscribes the caller's $effect so mobile initial scroll jumps to the bottom once rack height settles.
+    // Subscribes the caller's $effect so mobile initial scroll settles once rack bounds compute.
+    void this.rackWidth;
     void this.rackHeight;
 
     if (axis !== 'y') {
       this.initialMobileSet = false;
       return;
     }
-    if (this.containerEl && h > 0 && !this.initialMobileSet) {
+    if (this.containerEl && w > 0 && h > 0 && !this.initialMobileSet) {
       this.containerEl.scrollTop = this.containerEl.scrollHeight;
+      this.containerEl.scrollLeft = Math.max(
+        0,
+        (this.containerEl.scrollWidth - this.containerEl.clientWidth) / 2
+      );
       this.initialMobileSet = true;
     }
   }
@@ -494,9 +516,8 @@ export class ModularDragController {
 
   private updatePan(event: PointerEvent) {
     if (!this.containerEl) return;
-    if (this.axis === 'x') {
-      this.containerEl.scrollLeft = this.panStart.scrollLeft - (event.clientX - this.panStart.x);
-    } else {
+    this.containerEl.scrollLeft = this.panStart.scrollLeft - (event.clientX - this.panStart.x);
+    if (this.axis === 'y') {
       this.containerEl.scrollTop = this.panStart.scrollTop - (event.clientY - this.panStart.y);
     }
   }
@@ -545,14 +566,15 @@ export class ModularDragController {
 
   private releasePointer() {
     if (this.capturedPointerId === null) return;
+    const pointerId = this.capturedPointerId;
+    this.capturedPointerId = null;
     try {
-      if (this.containerEl?.hasPointerCapture?.(this.capturedPointerId)) {
-        this.containerEl.releasePointerCapture(this.capturedPointerId);
+      if (this.containerEl?.hasPointerCapture?.(pointerId)) {
+        this.containerEl.releasePointerCapture(pointerId);
       }
     } catch {
       // Ignore if capture was already released
     }
-    this.capturedPointerId = null;
   }
 
   private clearDragState() {

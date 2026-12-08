@@ -42,18 +42,17 @@
   bind:clientWidth={controller.containerWidth}
   bind:clientHeight={controller.containerHeight}
   data-pan-target
-  class="modular-rack relative w-full h-full min-h-[500px] flex-grow select-none"
-  class:overflow-x-auto={controller.axis === 'x'}
+  class="modular-rack relative w-full h-full min-h-[500px] flex-grow overflow-x-auto select-none"
   class:overflow-y-hidden={controller.axis === 'x'}
   class:overflow-y-auto={controller.axis === 'y'}
-  class:overflow-x-hidden={controller.axis === 'y'}
   class:cursor-grab={!controller.activeDrag && !controller.isPanning}
   class:cursor-grabbing={controller.isPanning}
   onwheel={(e) => controller.handleWheel(e)}
   onpointerdown={(e) => controller.handleContainerPointerDown(e)}
   onpointermove={(e) => controller.handlePointerMove(e)}
-  onpointerup={() => controller.handlePointerUp()}
-  onpointercancel={() => controller.handlePointerUp()}
+  onpointerup={(e) => controller.handlePointerUp(e)}
+  onpointercancel={(e) => controller.handlePointerCancel(e)}
+  onlostpointercapture={(e) => controller.handlePointerCancel(e)}
   role="region"
   aria-label="Modular Synthesizer Learning Rack"
 >
