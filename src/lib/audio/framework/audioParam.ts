@@ -1,6 +1,15 @@
 const DEFAULT_SMOOTHING_TIME = 0.01;
 
 /**
+ * Initializes an `AudioParam`'s intrinsic `value` and timeline value together so subsequent
+ * `cancelScheduledValues` calls on the same render tick do not revert to the default `1`.
+ */
+export function initAudioParam(param: AudioParam, value: number, context: AudioContext): void {
+    param.value = value;
+    param.setValueAtTime(value, context.currentTime);
+}
+
+/**
  * Smoothly updates an `AudioParam` using an exponential target transition to prevent zipper noise.
  *
  * @param param - The target `AudioParam` to update.

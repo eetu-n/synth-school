@@ -45,8 +45,10 @@ export function useAutomationNode<T extends AutomationNode>(
     const nodeRef = useContextNode(factory, { enabled: options?.enabled });
 
     if (getTarget) {
+        const resolvedTarget = $derived(getTarget());
+
         $effect(() => {
-            const currentTarget = getTarget();
+            const currentTarget = resolvedTarget;
             const currentNode = nodeRef.current;
             if (currentNode && currentTarget) {
                 currentNode.connect(currentTarget);

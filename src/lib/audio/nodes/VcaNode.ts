@@ -1,5 +1,5 @@
 import RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-import { setSmoothParam } from "$lib/audio/framework/audioParam";
+import { initAudioParam, setSmoothParam } from "$lib/audio/framework/audioParam";
 
 /**
  * `GainNode` wrapper
@@ -14,7 +14,7 @@ export default class VcaNode extends RoutedAudioNode<GainNode> {
      */
     constructor(name: string, context: AudioContext, initialGain = 0) {
         const gainNode = context.createGain();
-        gainNode.gain.setValueAtTime(initialGain, context.currentTime);
+        initAudioParam(gainNode.gain, initialGain, context);
         super(name, context, gainNode);
     }
 

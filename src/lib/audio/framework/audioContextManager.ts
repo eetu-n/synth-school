@@ -1,5 +1,6 @@
 import RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
 import RouterNode from '$lib/audio/framework/RouterNode';
+import { initAudioParam } from '$lib/audio/framework/audioParam';
 import { audioState } from './audioState.svelte';
 
 let audioContext: AudioContext | null = null;
@@ -36,9 +37,10 @@ function removeStateChangeListener(ctx: AudioContext | null) {
 
 function createMasterBus(context: AudioContext) {
     const gainNode = context.createGain();
-    gainNode.gain.setValueAtTime(
+    initAudioParam(
+        gainNode.gain,
         audioState.masterMuted ? 0 : audioState.masterGain,
-        context.currentTime
+        context
     );
 
     const preMaster = new RouterNode('pre_master_router', context);

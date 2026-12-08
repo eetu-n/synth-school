@@ -1,5 +1,5 @@
 import RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-import { setSmoothParam } from "$lib/audio/framework/audioParam";
+import { initAudioParam, setSmoothParam } from "$lib/audio/framework/audioParam";
 
 /**
  * Looping white-noise generator routed through a smoothed output `GainNode`.
@@ -27,7 +27,7 @@ export default class NoiseNode extends RoutedAudioNode<GainNode> {
 
         const gain = context.createGain();
         const now = context.currentTime;
-        gain.gain.setValueAtTime(0, now);
+        initAudioParam(gain.gain, 0, context);
 
         source.connect(gain);
         source.start(now);

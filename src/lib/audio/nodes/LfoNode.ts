@@ -1,5 +1,5 @@
 import AutomationNode from "$lib/audio/framework/AutomationNode";
-import { setSmoothParam } from "$lib/audio/framework/audioParam";
+import { initAudioParam, setSmoothParam } from "$lib/audio/framework/audioParam";
 import type { OscWaveform } from "$lib/audio/nodes/OscNode";
 
 export interface LfoNodeOptions {
@@ -25,16 +25,16 @@ export default class LfoNode extends AutomationNode<GainNode> {
         const now = context.currentTime;
         const osc = context.createOscillator();
         osc.type = options?.shape ?? "sine";
-        osc.frequency.setValueAtTime(options?.rate ?? 1, now);
+        initAudioParam(osc.frequency, options?.rate ?? 1, context);
 
         const scaleNode = context.createGain();
-        scaleNode.gain.setValueAtTime(amplitude, now);
+        initAudioParam(scaleNode.gain, amplitude, context);
 
         const offsetNode = context.createConstantSource();
-        offsetNode.offset.setValueAtTime(center, now);
+        initAudioParam(offsetNode.offset, center, context);
 
         const outputNode = context.createGain();
-        outputNode.gain.setValueAtTime(1, now);
+        initAudioParam(outputNode.gain, 1, context);
 
         osc.connect(scaleNode);
         scaleNode.connect(outputNode);

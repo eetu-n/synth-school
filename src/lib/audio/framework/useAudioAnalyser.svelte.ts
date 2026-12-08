@@ -31,9 +31,10 @@ export function useAudioAnalyser(
   let analyser = $state<RoutedAudioNode<AnalyserNode> | null>(null);
   let dataArray = $state<Uint8Array<ArrayBuffer> | null>(null);
   let floatDataArray = $state<Float32Array<ArrayBuffer> | null>(null);
+  const resolvedInputNode = $derived(getInputNode());
 
   $effect(() => {
-    const inputNode = getInputNode();
+    const inputNode = resolvedInputNode;
     if (!audioState.context || !inputNode) {
       analyser = null;
       dataArray = null;

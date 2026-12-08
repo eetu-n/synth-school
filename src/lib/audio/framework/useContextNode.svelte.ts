@@ -23,10 +23,10 @@ export function useContextNode<T extends DestroyableNode>(
     options?: UseContextNodeOptions
 ) {
     let node = $state<T | null>(null);
+    const isEnabled = $derived(options?.enabled ? options.enabled() : true);
 
     $effect(() => {
         const activeContext = audioState.context;
-        const isEnabled = options?.enabled ? options.enabled() : true;
         if (!activeContext || !isEnabled) {
             node = null;
             return;

@@ -32,8 +32,10 @@ export function useAudioNode<T extends RoutedAudioNode>(
     const nodeRef = useContextNode(factory, { enabled: options?.enabled });
 
     if (getInput) {
+        const resolvedInput = $derived(getInput());
+
         $effect(() => {
-            const currentInput = getInput();
+            const currentInput = resolvedInput;
             const currentNode = nodeRef.current;
             if (currentNode && currentInput) {
                 currentInput.connect(currentNode);
@@ -43,9 +45,13 @@ export function useAudioNode<T extends RoutedAudioNode>(
     }
 
     if (getOutput || contextOutput) {
-        $effect(() => {
+        const resolvedOutput = $derived.by(() => {
             const explicitOutput = getOutput ? getOutput() : undefined;
-            const currentOutput = explicitOutput !== undefined ? explicitOutput : contextOutput?.();
+            return explicitOutput !== undefined ? explicitOutput : contextOutput?.();
+        });
+
+        $effect(() => {
+            const currentOutput = resolvedOutput;
             const currentNode = nodeRef.current;
             if (currentNode && currentOutput) {
                 currentNode.connect(currentOutput);

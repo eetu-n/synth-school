@@ -1,4 +1,5 @@
 import AutomationNode from "$lib/audio/framework/AutomationNode";
+import { initAudioParam } from "$lib/audio/framework/audioParam";
 
 export interface AdsrParams {
     attackMs: number;
@@ -29,7 +30,7 @@ export default class EnvelopeNode extends AutomationNode<ConstantSourceNode> {
     constructor(name: string, context: AudioContext, params?: Partial<AdsrParams>) {
         const source = context.createConstantSource();
         const now = context.currentTime;
-        source.offset.setValueAtTime(0, now);
+        initAudioParam(source.offset, 0, context);
         source.start(now);
         super(name, context, source);
 

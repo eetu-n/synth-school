@@ -1,5 +1,5 @@
 import RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-import { setSmoothParam } from "$lib/audio/framework/audioParam";
+import { initAudioParam, setSmoothParam } from "$lib/audio/framework/audioParam";
 
 export type OscWaveform = Exclude<OscillatorType, "custom">;
 
@@ -22,8 +22,8 @@ export default class OscNode extends RoutedAudioNode<OscillatorNode> {
         const osc = context.createOscillator();
         const now = context.currentTime;
         osc.type = options?.type ?? "sawtooth";
-        osc.frequency.setValueAtTime(options?.frequency ?? 440, now);
-        osc.detune.setValueAtTime(options?.detune ?? 0, now);
+        initAudioParam(osc.frequency, options?.frequency ?? 440, context);
+        initAudioParam(osc.detune, options?.detune ?? 0, context);
         osc.start(now);
         super(name, context, osc);
     }
