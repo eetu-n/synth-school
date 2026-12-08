@@ -15,7 +15,7 @@ An interactive web-based synthesizer education platform built with SvelteKit, Sv
 - **`src/lib/utils/`**: Shared reactive theme/DPR state, Chart.js setup, and aliasing utilities.
 - **`src/lib/components/`**:
   - `audio/`: Synthesizer demo components and instruments.
-  - `quiz/`: Composable quiz components built on `Quiz.svelte` (`MultipleChoice`, `ParameterMatchQuiz`, presets).
+  - `quiz/`: Composable quiz components built on `Quiz.svelte` (`MultipleChoice`, `AudioCompareQuiz`, `ParameterMatchQuiz`, presets).
   - `ui/`: Reusable controls, layout containers, and visualizers (see [`src/lib/components/ui/viz/README.md`](src/lib/components/ui/viz/README.md)).
 - **`src/routes/`**: Lesson routes and interactive tutorials.
 

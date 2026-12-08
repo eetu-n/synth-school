@@ -9,7 +9,7 @@
         frequency = 440,
         detune = 0,
         periodicWave = null,
-        outputNode = null,
+        outputNode,
         node = $bindable<OscNode | null>(null)
     }: {
         name?: string;

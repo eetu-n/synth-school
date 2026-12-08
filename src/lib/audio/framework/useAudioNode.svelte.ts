@@ -1,4 +1,5 @@
 import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
+import { getAudioOutput } from "$lib/audio/framework/audioOutputContext";
 import { useContextNode } from "$lib/audio/framework/useContextNode.svelte";
 
 export interface UseAudioNodeOptions {
@@ -26,6 +27,7 @@ export function useAudioNode<T extends RoutedAudioNode>(
 
     const getInput = options?.inputNode;
     const getOutput = options?.outputNode;
+    const contextOutput = getAudioOutput();
 
     const nodeRef = useContextNode(factory, { enabled: options?.enabled });
 
@@ -40,9 +42,10 @@ export function useAudioNode<T extends RoutedAudioNode>(
         });
     }
 
-    if (getOutput) {
+    if (getOutput || contextOutput) {
         $effect(() => {
-            const currentOutput = getOutput();
+            const explicitOutput = getOutput ? getOutput() : undefined;
+            const currentOutput = explicitOutput !== undefined ? explicitOutput : contextOutput?.();
             const currentNode = nodeRef.current;
             if (currentNode && currentOutput) {
                 currentNode.connect(currentOutput);

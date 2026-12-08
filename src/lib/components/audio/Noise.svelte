@@ -1,12 +1,12 @@
 <script lang="ts">
     import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-    import { useAudioNode } from "$lib/audio/framework/useAudioNode.svelte";
-    import NoiseNode from "$lib/audio/nodes/NoiseNode";
+    import type NoiseNode from "$lib/audio/nodes/NoiseNode";
+    import NoiseAudioNode from "$lib/components/audio/nodes/Noise.svelte";
     import GateButton from "$lib/components/ui/inputs/GateButton.svelte";
     import Toggle from "$lib/components/ui/inputs/Toggle.svelte";
 
     let {
-        outputNode = null,
+        outputNode,
         node = $bindable<RoutedAudioNode | null>(null),
         isPlaying = $bindable(false),
         control = "toggle",
@@ -19,16 +19,14 @@
         label?: string;
     } = $props();
 
-    const audio = useAudioNode((ctx) => new NoiseNode("noise", ctx), () => outputNode);
+    let audioNode = $state<NoiseNode | null>(null);
 
     $effect(() => {
-        node = audio.current;
-    });
-
-    $effect(() => {
-        audio.current?.setPlaying(isPlaying);
+        node = audioNode;
     });
 </script>
+
+<NoiseAudioNode playing={isPlaying} {outputNode} bind:node={audioNode} />
 
 <div class="flex items-center justify-center p-2">
     {#if control === "button"}
