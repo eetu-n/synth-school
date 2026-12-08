@@ -44,6 +44,7 @@
         children,
         interactiveOptions = true,
         currentRound = $bindable(0),
+        layout,
         audioMode = "none",
         audioOverlay,
         shuffleAnswers = true,
@@ -341,6 +342,7 @@
 <Quiz
     question={currentQuestion}
     leftHeading={displayTotalRounds > 1 ? `Question ${currentRound + 1} / ${displayTotalRounds}` : "Knowledge Check"}
+    {layout}
     {audioMode}
     {audioOverlay}
     passed={allCompleted}

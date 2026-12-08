@@ -30,6 +30,7 @@
 <MultipleChoice
     {question}
     options={mcOptions}
+    layout="split"
     interactiveOptions={false}
     {prev}
     {next}

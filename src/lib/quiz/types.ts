@@ -18,6 +18,9 @@ export type QuizAudioMode = "none" | "audible" | "silent" | "both";
  */
 export type QuizAudioOverlayMode = "neither" | "left" | "right" | "both" | "none" | boolean;
 
+/** Layout shell for `Quiz.svelte`: `"single"` renders a centered column; `"split"` wraps panes in `VSplitDiv`. */
+export type QuizLayout = "single" | "split";
+
 export type QuizQuestionContent = string | Snippet;
 
 export interface QuizAudioContext {
@@ -147,6 +150,7 @@ export interface MultipleChoiceProps<T = unknown> {
     /** When `true` (default), renders a select header above `optionView`; when `false`, the whole option card is the select button. */
     interactiveOptions?: boolean;
     currentRound?: number;
+    layout?: QuizLayout;
     audioMode?: "none" | "audible" | "silent";
     audioOverlay?: QuizAudioOverlayMode;
     shuffleAnswers?: boolean;
@@ -214,6 +218,7 @@ export interface ParameterMatchQuizProps {
     example: Snippet<[QuizAudioContext]>;
     controls: Snippet<[QuizAudioContext]>;
     showDirectionHints?: boolean;
+    layout?: QuizLayout;
     audioMode?: QuizAudioMode;
     audioOverlay?: QuizAudioOverlayMode;
     prev?: string | null;

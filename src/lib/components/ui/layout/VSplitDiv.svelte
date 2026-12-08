@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import { page } from '$app/stores';
+    import { resolveLessonNavigation } from '$lib/curriculum/lessonNavigation';
     import LessonNavigation from '$lib/components/ui/layout/LessonNavigation.svelte';
     import AudioOverlay from '$lib/components/ui/layout/AudioOverlay.svelte';
 
@@ -28,18 +29,7 @@
     const wrapLeft = $derived(audioOverlay === 'left');
     const wrapRight = $derived(audioOverlay === 'right');
 
-    const lessonModules = import.meta.glob('/src/routes/lessons/**/+page.svelte');
-    const lessonPaths = Object.keys(lessonModules)
-        .map(p => p.replace('/src/routes', '').replace('/+page.svelte', ''))
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-
-    let currentPath = $derived($page.url.pathname.replace(/\/$/, ''));
-    let currentFolder = $derived(currentPath.substring(0, currentPath.lastIndexOf('/')));
-    let siblings = $derived(lessonPaths.filter(p => p.substring(0, p.lastIndexOf('/')) === currentFolder));
-    let currentIndex = $derived(siblings.indexOf(currentPath));
-
-    let computedPrev = $derived(prev !== undefined ? prev : (currentIndex > 0 ? siblings[currentIndex - 1] : null));
-    let computedNext = $derived(next !== undefined ? next : (currentIndex !== -1 && currentIndex < siblings.length - 1 ? siblings[currentIndex + 1] : null));
+    const nav = $derived(resolveLessonNavigation($page.url.pathname, prev, next));
 
     let leftWidth = $state(30);
     let isDragging = $state(false);
@@ -93,9 +83,9 @@
 {#snippet leftPanelDesktop()}
     <div class="flex-1 overflow-y-auto bg-background p-5 flex flex-col min-h-0">
         {@render leftSide()}
-        {#if computedPrev || computedNext}
+        {#if nav.prev || nav.next}
             <div class="mt-auto pt-8">
-                <LessonNavigation prev={computedPrev} next={computedNext} {nextClass} />
+                <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} />
             </div>
         {/if}
     </div>
@@ -162,9 +152,9 @@
                 </div>
             </div>
 
-            {#if computedPrev || computedNext}
+            {#if nav.prev || nav.next}
                 <div class="flex-shrink-0 bg-surface border-t border-border/50 px-5 pb-2">
-                    <LessonNavigation prev={computedPrev} next={computedNext} {nextClass} />
+                    <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} />
                 </div>
             {/if}
         </div>

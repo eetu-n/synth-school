@@ -1,19 +1,25 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
+    import { page } from "$app/stores";
     import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
     import { setAudioOutput } from "$lib/audio/framework/audioOutputContext";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
     import { useSilentSink } from "$lib/audio/framework/useSilentSink.svelte";
+    import AudioOverlay from "$lib/components/ui/layout/AudioOverlay.svelte";
+    import LessonNavigation from "$lib/components/ui/layout/LessonNavigation.svelte";
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
+    import { resolveLessonNavigation } from "$lib/curriculum/lessonNavigation";
     import type {
         QuizAudioContext,
         QuizAudioMode,
         QuizAudioOverlayMode,
+        QuizLayout,
         QuizQuestionContent
     } from "$lib/quiz/types";
 
     interface Props {
         question: QuizQuestionContent;
+        layout?: QuizLayout;
         audioMode?: QuizAudioMode;
         audioOverlay?: QuizAudioOverlayMode;
         leftHeading?: string;
@@ -31,6 +37,7 @@
 
     let {
         question,
+        layout = "single",
         audioMode = "none",
         audioOverlay,
         leftHeading = "Knowledge Check",
@@ -65,6 +72,14 @@
         audioMode === "both" ? "both" : audioMode === "none" ? "neither" : "right"
     );
     const resolvedOverlay = $derived(audioOverlay ?? defaultOverlay);
+    const wrapWhole = $derived(resolvedOverlay === "both" || resolvedOverlay === true);
+    const wrapLeft = $derived(resolvedOverlay === "left");
+    const wrapRight = $derived(resolvedOverlay === "right");
+
+    const nav = $derived(resolveLessonNavigation($page.url.pathname, prev, passed ? next : null));
+    const nextClass = $derived(
+        passed ? "animate-bounce-horizontal text-primary hover:bg-primary/10" : ""
+    );
 </script>
 
 {#snippet leftSideSnippet()}
@@ -121,13 +136,91 @@
     </div>
 {/snippet}
 
-<VSplitDiv
-    leftSide={leftSideSnippet}
-    rightSide={rightSideSnippet}
-    audioOverlay={resolvedOverlay}
-    {prev}
-    next={passed ? next : null}
-    {leftTabTitle}
-    {rightTabTitle}
-    nextClass={passed ? "animate-bounce-horizontal text-primary hover:bg-primary/10" : ""}
-/>
+{#snippet singleWorkspace()}
+    <div class="flex-1 min-h-0 flex flex-col gap-6">
+        <div class="flex-1 min-h-0 flex flex-col">
+            {@render body({ outputNode, silentOutputNode })}
+        </div>
+
+        {#if feedback}
+            <div class="w-full flex-shrink-0">
+                {@render feedback()}
+            </div>
+        {/if}
+
+        <div class="flex items-center justify-end gap-4 md:gap-8 flex-shrink-0 pt-4 border-t border-border/30">
+            {@render actions()}
+        </div>
+    </div>
+{/snippet}
+
+{#snippet singleContent()}
+    <div class="flex-1 min-h-0 flex flex-col max-w-4xl w-full mx-auto px-5 py-6 gap-6">
+        <div class="flex flex-col gap-3 flex-shrink-0">
+            {#if leftHeading}
+                <div class="text-xs font-bold text-primary uppercase tracking-[0.2em] opacity-80 flex-shrink-0">
+                    {leftHeading}
+                </div>
+            {/if}
+
+            <div class="text-xl xl:text-2xl font-semibold text-text-primary leading-tight">
+                {#if typeof question === "string"}
+                    <span>{question}</span>
+                {:else}
+                    {@render question()}
+                {/if}
+            </div>
+
+            {#if leftExtra}
+                <div class="w-full">
+                    {#if wrapLeft}
+                        <AudioOverlay>
+                            {@render leftExtra({ outputNode, silentOutputNode })}
+                        </AudioOverlay>
+                    {:else}
+                        {@render leftExtra({ outputNode, silentOutputNode })}
+                    {/if}
+                </div>
+            {/if}
+        </div>
+
+        {#if wrapRight}
+            <div class="flex-1 min-h-0 rounded-2xl overflow-hidden flex flex-col">
+                <AudioOverlay>
+                    {@render singleWorkspace()}
+                </AudioOverlay>
+            </div>
+        {:else}
+            {@render singleWorkspace()}
+        {/if}
+
+        {#if nav.prev || nav.next}
+            <div class="flex-shrink-0 border-t border-border/30">
+                <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} />
+            </div>
+        {/if}
+    </div>
+{/snippet}
+
+{#if layout === "split"}
+    <VSplitDiv
+        leftSide={leftSideSnippet}
+        rightSide={rightSideSnippet}
+        audioOverlay={resolvedOverlay}
+        {prev}
+        next={passed ? next : null}
+        {leftTabTitle}
+        {rightTabTitle}
+        {nextClass}
+    />
+{:else}
+    <div class="flex-1 min-h-0 w-full h-full flex flex-col bg-background overflow-hidden">
+        {#if wrapWhole}
+            <AudioOverlay>
+                {@render singleContent()}
+            </AudioOverlay>
+        {:else}
+            {@render singleContent()}
+        {/if}
+    </div>
+{/if}

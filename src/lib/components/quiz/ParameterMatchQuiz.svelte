@@ -10,6 +10,7 @@
         example,
         controls,
         showDirectionHints = false,
+        layout = "split",
         audioMode = "both",
         audioOverlay,
         prev,
@@ -65,6 +66,7 @@
 
 <Quiz
     {question}
+    {layout}
     {audioMode}
     {audioOverlay}
     leftHeading="Example"
