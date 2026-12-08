@@ -25,6 +25,8 @@
     $effect(() => {
         void currentRound;
         void mcProps.options;
+        void mcProps.generateRound;
+        void mcProps.questionCount;
         activeOption = null;
         lastActiveOption = null;
     });

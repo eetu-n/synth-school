@@ -3,23 +3,42 @@
     import Quiz from "$lib/components/quiz/Quiz.svelte";
     import { optionLabel, shuffleItems } from "$lib/quiz/matching";
     import type {
+        GeneratedRound,
         MultipleChoiceOption,
         MultipleChoiceOptionsInput,
         MultipleChoiceProps,
-        QuizAudioContext
+        QuizAudioContext,
+        QuizQuestionContent
     } from "$lib/quiz/types";
 
-    // Normalize flat Option[] or nested Option[][] into Option[][] so multi-round state handles both uniformly
-    function normalizeRounds<TValue>(input: MultipleChoiceOptionsInput<TValue>): MultipleChoiceOption<TValue>[][] {
-        if (input.length === 0) return [[]];
-        return Array.isArray(input[0])
+    interface NormalizedRound<TValue> {
+        question?: QuizQuestionContent;
+        options: MultipleChoiceOption<TValue>[];
+    }
+
+    // Normalize flat Option[] or nested Option[][] into normalized rounds so multi-round state handles both uniformly
+    function normalizeStaticRounds<TValue>(
+        input?: MultipleChoiceOptionsInput<TValue>
+    ): NormalizedRound<TValue>[] {
+        if (!input || input.length === 0) return [{ options: [] }];
+        const roundList = Array.isArray(input[0])
             ? (input as MultipleChoiceOption<TValue>[][])
             : [input as MultipleChoiceOption<TValue>[]];
+        return roundList.map((opts) => ({ options: opts }));
+    }
+
+    function normalizeGeneratedRound<TValue>(
+        raw: MultipleChoiceOption<TValue>[] | GeneratedRound<TValue>
+    ): NormalizedRound<TValue> {
+        return Array.isArray(raw) ? { options: raw } : raw;
     }
 
     let {
-        question,
+        question = "",
         options,
+        generateRound,
+        questionCount = 1,
+        allowMoreQuestions = false,
         optionView,
         extra,
         children,
@@ -34,8 +53,16 @@
         onIncorrect
     }: MultipleChoiceProps<T> = $props();
 
-    const rounds = $derived(normalizeRounds(options));
+    let generatedRounds = $state<NormalizedRound<T>[]>([]);
+    let generation = $state(0);
+
+    const targetCount = $derived(Math.max(1, Math.floor(questionCount)));
+    const staticRounds = $derived(normalizeStaticRounds(options));
+    const rounds = $derived(generateRound ? generatedRounds : staticRounds);
     const totalRounds = $derived(rounds.length);
+    const displayTotalRounds = $derived(
+        generateRound && generatedRounds.length === 0 ? targetCount : totalRounds
+    );
 
     let allCompleted = $state(false);
     let orderedIds = $state<Array<string | number>>([]);
@@ -43,25 +70,44 @@
     let isSubmitted = $state(false);
     let isCorrectAnswer = $state(false);
 
-    const quizKey = $derived(
-        rounds.map((r) => r.map((o) => o.id).join("\0")).join("\n")
+    const staticQuizKey = $derived(
+        staticRounds.map((r) => r.options.map((o) => o.id).join("\0")).join("\n")
     );
 
     $effect(() => {
-        void quizKey;
+        if (generateRound) return;
+        void staticQuizKey;
         currentRound = 0;
         allCompleted = false;
     });
 
-    const currentOptions = $derived(rounds[currentRound] ?? []);
+    $effect(() => {
+        if (!generateRound) {
+            generatedRounds = [];
+            return;
+        }
+        const gen = generateRound;
+        const count = targetCount;
+        generatedRounds = untrack(() =>
+            Array.from({ length: count }, (_, i) => normalizeGeneratedRound(gen(i)))
+        );
+        generation += 1;
+        currentRound = 0;
+        allCompleted = false;
+    });
+
+    const currentOptions = $derived(rounds[currentRound]?.options ?? []);
     const hasMoreRounds = $derived(currentRound < totalRounds - 1);
     const currentQuestion = $derived(
-        Array.isArray(question)
-            ? (question[currentRound] ?? question[question.length - 1] ?? "")
-            : question
+        rounds[currentRound]?.question ??
+            (Array.isArray(question)
+                ? (question[currentRound] ?? question[question.length - 1] ?? "")
+                : question)
     );
-    // Prefix currentRound so consecutive rounds that reuse option IDs still trigger state reset and reshuffle
-    const roundKey = $derived(`${currentRound}:${currentOptions.map((o) => o.id).join("\0")}`);
+    // Prefix generation + currentRound so consecutive or regenerated rounds trigger state reset and reshuffle
+    const roundKey = $derived(
+        `${generation}:${currentRound}:${currentOptions.map((o) => o.id).join("\0")}`
+    );
 
     $effect(() => {
         void roundKey;
@@ -92,8 +138,10 @@
         if (selectedOption?.isCorrect) {
             isCorrectAnswer = true;
             if (!hasMoreRounds) {
-                allCompleted = true;
-                onCorrect?.();
+                if (!allCompleted) {
+                    allCompleted = true;
+                    onCorrect?.();
+                }
             }
         } else if (selectedOption) {
             isCorrectAnswer = false;
@@ -110,6 +158,13 @@
     function nextRound() {
         if (!hasMoreRounds) return;
         currentRound += 1;
+    }
+
+    function addMoreQuestion() {
+        if (!generateRound) return;
+        const nextRoundData = normalizeGeneratedRound(generateRound(generatedRounds.length));
+        generatedRounds = [...generatedRounds, nextRoundData];
+        currentRound = generatedRounds.length - 1;
     }
 </script>
 
@@ -147,8 +202,8 @@
                 class="grid grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 w-full mx-auto
                     {displayOptions.length <= 2 ? 'max-w-xl' : ''}"
             >
-                <!-- Key by currentRound so child audio components inside optionView unmount cleanly between rounds -->
-                {#each displayOptions as option, index (`${currentRound}:${option.id}`)}
+                <!-- Key by generation + currentRound so child audio components inside optionView unmount cleanly between rounds -->
+                {#each displayOptions as option, index (`${generation}:${currentRound}:${option.id}`)}
                     {@const label = option.label ?? optionLabel(index)}
                     {@const isSelected = selectedId === option.id}
                     {@const isCorrect = isSubmitted && Boolean(option.isCorrect)}
@@ -261,6 +316,14 @@
                 >
                     Try Again
                 </button>
+            {:else if isSubmitted && isCorrectAnswer && allowMoreQuestions && generateRound}
+                <button
+                    type="button"
+                    onclick={addMoreQuestion}
+                    class="btn border-2 border-border px-6 md:px-8 py-3 rounded-xl font-bold hover:bg-base-200 transition-all hover:shadow-md active:scale-95 text-sm md:text-base whitespace-nowrap"
+                >
+                    More Questions
+                </button>
             {/if}
 
             <button
@@ -277,7 +340,7 @@
 
 <Quiz
     question={currentQuestion}
-    leftHeading={totalRounds > 1 ? `Question ${currentRound + 1} / ${totalRounds}` : "Knowledge Check"}
+    leftHeading={displayTotalRounds > 1 ? `Question ${currentRound + 1} / ${displayTotalRounds}` : "Knowledge Check"}
     {audioMode}
     {audioOverlay}
     passed={allCompleted}
