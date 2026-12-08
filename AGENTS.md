@@ -27,4 +27,5 @@
 - This project uses **Svelte 5**, so make sure to work in runes mode.
 - This project uses typescript, so strict type compliance wherever possible
 - Styling is handled via **Tailwind CSS** (v4).
+- Keep audio routing, visualization wiring, and interactive state logic in reusable components rather than in route `+page.svelte` files; page files should stay declarative and primarily configure components with content and options.
 
