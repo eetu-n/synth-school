@@ -1,5 +1,4 @@
 import { Tween } from 'svelte/motion';
-import { cubicOut } from 'svelte/easing';
 import type {
   LayoutedModuleNode,
   ModuleNode,
@@ -9,6 +8,7 @@ import type {
   RackAxis,
   Vec2
 } from './types';
+import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 import { computeRackLayout, type RackLayoutResult } from './rackLayout';
 import {
   canConnect,
@@ -18,13 +18,18 @@ import {
   isOutputPatched
 } from './patchGraph';
 import { evaluatePortSnap, type SnapResult } from './plugInsertion';
+import { InsertionFeedback } from './insertionFeedback.svelte';
 
 const MOBILE_BREAKPOINT_PX = 768;
 const RECONNECT_UNLOCK_SCRUB = 0.5;
 const SNAP_COMMIT_THRESHOLD = 0.98;
-const SNAP_MIN_DURATION_MS = 90;
-const SNAP_MAX_DURATION_MS = 180;
+const SNAP_MIN_DURATION_MS = 300;
+const SNAP_MAX_DURATION_MS = 850;
 const WHEEL_LINE_DELTA_PX = 20;
+
+function snapInEasing(t: number): number {
+  return 0.45 * t + 0.15 * t * t + 0.4 * t * t * t;
+}
 
 export interface DragState {
   type: 'new' | 'reconnect';
@@ -103,6 +108,7 @@ export class RackController {
   private snapToken = 0;
   private rearBlockedTargets = new Set<string>();
   private lastWorldPos: Vec2 | null = null;
+  readonly feedback = new InsertionFeedback((id) => this.nodeMap.get(id)?.ports.input);
 
   /** Renders `activeDrag` directly while dragging, or blends alignment then insertion from `snapOrigin` via `snapTween` after release. */
   displayedDrag: DragState | null = $derived.by(() => {
@@ -199,6 +205,7 @@ export class RackController {
   destroy() {
     this.cancelSnap();
     this.releasePointer();
+    this.feedback.destroy();
   }
 
   // --- Queries ---
@@ -225,6 +232,10 @@ export class RackController {
     return !isOutputPatched(this.activePatches, sourceId, outputIndex);
   }
 
+  getTargetInsertScrub(nodeId: string): number {
+    return this.displayedDrag?.hoveredTargetId === nodeId ? this.displayedDrag.scrub : 0;
+  }
+
   getDragTargetDir(drag: DragState, sourcePort: Port): Vec2 {
     const hoveredNode = drag.hoveredTargetId ? this.nodeMap.get(drag.hoveredTargetId) : undefined;
     return hoveredNode
@@ -248,6 +259,7 @@ export class RackController {
       ...this.activePatches,
       [targetId]: { sourceId, outputIndex }
     });
+    this.feedback.commit(targetId);
     return true;
   }
 
@@ -318,6 +330,7 @@ export class RackController {
       scrub: snap ? snap.scrub : 0,
       insertUnlocked: snap ? snap.insertUnlocked : false
     };
+    this.feedback.seedLatch(snap ? targetId : null, snap ? snap.scrub : 0);
   }
 
   handleContainerPointerDown(event: PointerEvent) {
@@ -368,6 +381,7 @@ export class RackController {
 
     if (targetId && targetNode) {
       if (drag.scrub >= SNAP_COMMIT_THRESHOLD) {
+        this.feedback.syncThresholds(targetId, drag.scrub);
         this.connect(drag.sourceId, drag.outputIndex, targetId);
         this.clearDragState();
       } else {
@@ -522,10 +536,11 @@ export class RackController {
   }
 
   private startSnapTween(drag: DragState, targetId: string, targetPos: Vec2) {
-    const duration = Math.min(
-      SNAP_MAX_DURATION_MS,
-      Math.max(SNAP_MIN_DURATION_MS, (1 - drag.scrub) * SNAP_MAX_DURATION_MS)
-    );
+    const duration = prefersReducedMotion()
+      ? 40
+      : Math.round(
+          SNAP_MIN_DURATION_MS + (1 - drag.scrub) * (SNAP_MAX_DURATION_MS - SNAP_MIN_DURATION_MS)
+        );
     const token = ++this.snapToken;
     const origin: SnapOrigin = {
       startScrub: drag.scrub,
@@ -537,9 +552,10 @@ export class RackController {
     };
     this.snapOrigin = origin;
     this.snapTween.set(0, { duration: 0 });
-    this.snapTween.set(1, { duration, easing: cubicOut }).then(() => {
+    this.snapTween.set(1, { duration, easing: snapInEasing }).then(() => {
       if (this.snapToken !== token) return;
       this.snapOrigin = null;
+      this.feedback.syncThresholds(origin.targetId, 1);
       this.connect(origin.sourceId, origin.outputIndex, origin.targetId);
       this.clearDragState();
     });
@@ -578,6 +594,7 @@ export class RackController {
 
   private clearDragState() {
     this.activeDrag = null;
+    this.feedback.resetLatch();
     this.rearBlockedTargets.clear();
     this.lastWorldPos = null;
   }

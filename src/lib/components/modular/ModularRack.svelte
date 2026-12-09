@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import SynthModuleNode from './SynthModuleNode.svelte';
   import PatchCable from './PatchCable.svelte';
   import TsPlug from './TsPlug.svelte';
-  import { PLUG_LENGTH } from '$lib/modular/geometry';
+  import PatchBurstEffects from './PatchBurstEffects.svelte';
+  import RackGridRipple from './RackGridRipple.svelte';
+  import { PLUG_LENGTH, RACK_GRID_OFFSET, RACK_GRID_SPACING } from '$lib/modular/geometry';
   import type { ModuleNode, PatchMap } from '$lib/modular/types';
   import { dirToAngleDeg } from '$lib/modular/cableGeometry';
   import { RackController } from '$lib/modular/rackController.svelte';
@@ -48,6 +50,13 @@
     );
   });
 
+  $effect(() => {
+    const drag = controller.displayedDrag;
+    const targetId = drag?.hoveredTargetId ?? null;
+    const scrub = drag?.scrub ?? 0;
+    untrack(() => controller.feedback.syncThresholds(targetId, scrub));
+  });
+
   function handlePlugKeydown(sourceId: string, outputIndex: number, event: KeyboardEvent) {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -82,11 +91,23 @@
     <!-- Background dot grid layer (z-0) -->
     <svg class="absolute inset-0 w-full h-full pointer-events-none z-0">
       <defs>
-        <pattern id="rack-dots" x="0" y="0" width="60" height="60" patternUnits="userSpaceOnUse">
-          <circle cx="30" cy="30" r="1.5" fill="var(--color-grid)" />
+        <pattern
+          id="rack-dots"
+          x="0"
+          y="0"
+          width={RACK_GRID_SPACING}
+          height={RACK_GRID_SPACING}
+          patternUnits="userSpaceOnUse"
+        >
+          <circle cx={RACK_GRID_OFFSET} cy={RACK_GRID_OFFSET} r="1.5" fill="var(--color-grid)" />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill="url(#rack-dots)" data-pan-target class="pointer-events-auto" />
+      <RackGridRipple
+        bursts={controller.feedback.activeBursts}
+        rackWidth={controller.rackWidth}
+        rackHeight={controller.rackHeight}
+      />
     </svg>
 
     <!-- HTML Nodes Layer (z-10) -->
@@ -102,6 +123,8 @@
             unlocked={controller.isNodeUnlocked(node.id)}
             connectable={controller.isConnectable(node.id)}
             selected={controller.displayedDrag?.hoveredTargetId === node.id}
+            insertScrub={controller.getTargetInsertScrub(node.id)}
+            impactSeq={controller.feedback.getKickSeq(node.id)}
             onMeasure={(id, m) => controller.updateMeasurements(id, m)}
           />
         </div>
@@ -126,6 +149,7 @@
               : targetNode.ports.input.dir}
             dragging={isReconnecting}
             scrub={isReconnecting && drag ? drag.scrub : 1}
+            impactSeq={controller.feedback.getCommitSeq(targetId)}
             onStartReconnect={(id, e) => controller.startReconnect(id, e)}
             onDisconnect={(id) => controller.disconnect(id)}
           />
@@ -184,6 +208,8 @@
           {/if}
         {/each}
       {/each}
+
+      <PatchBurstEffects bursts={controller.feedback.activeBursts} />
     </svg>
   </div>
 </div>

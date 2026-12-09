@@ -5,120 +5,33 @@
     MOBILE_CARD_WIDTH,
     MOBILE_HANDLE_OFFSET_X
   } from '$lib/modular/geometry';
+  import {
+    CHASSIS_RUMBLE_KEYFRAMES,
+    CHASSIS_RUMBLE_OPTIONS,
+    CLOSE_STAGE1_DELAY_MS,
+    CLOSE_TOTAL_MS,
+    KICK_DURATION_MS,
+    OPEN_DELAY_MS,
+    OPEN_STAGE1_SLIDE_MS,
+    OPEN_STAGE2_SLIDE_MS,
+    OPEN_TOTAL_MS,
+    POWER_ON_DELAY_MS,
+    buildChassisKickKeyframes,
+    buildCloseKeyframes,
+    buildOpenKeyframes
+  } from '$lib/modular/moduleUnlockAnimation';
   import type {
     LayoutedModuleNode,
     NodeMeasurements,
     RackAxis
   } from '$lib/modular/types';
+  import JackHalo from './JackHalo.svelte';
+  import ModulePowerLed from './ModulePowerLed.svelte';
+  import ModuleUnlockEffects from './ModuleUnlockEffects.svelte';
   import TsJack from './TsJack.svelte';
+  import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 
   const PLATFORM_INSET_X = 22; // mx-5 (20px) + border-x-2 (2px)
-
-  const OPEN_UNLATCH_MS = 300;
-  const OPEN_PAUSE_MS = 200;
-  const OPEN_STAGE1_SLIDE_MS = 300;
-  const OPEN_STAGE2_SLIDE_MS = 500;
-  const OPEN_RECOIL_MS = 150;
-
-  const CLOSE_STAGE1_DELAY_MS = 65;
-  const CLOSE_SLIDE_MS = 320;
-  const CLOSE_PAUSE_MS = 42;
-  const CLOSE_SNAP_MS = 58;
-
-  const OPEN_PAUSE_END_MS = OPEN_UNLATCH_MS + OPEN_PAUSE_MS;
-  const OPEN_TOTAL_MS = Math.max(
-    1,
-    OPEN_PAUSE_END_MS + Math.max(OPEN_STAGE1_SLIDE_MS, OPEN_STAGE2_SLIDE_MS) + OPEN_RECOIL_MS
-  );
-  const CLOSE_TOTAL_MS = Math.max(1, CLOSE_SLIDE_MS + CLOSE_PAUSE_MS + CLOSE_SNAP_MS);
-
-  function buildOpenKeyframes(
-    closedY: string,
-    unlatchY: string,
-    slideMs: number,
-    recoilOffsetPx: number
-  ): Keyframe[] {
-    const frames: Keyframe[] = [
-      {
-        transform: `translateY(${closedY})`,
-        offset: 0,
-        easing: OPEN_UNLATCH_MS > 0 ? 'cubic-bezier(0.2, 0.9, 0.3, 1)' : 'linear'
-      }
-    ];
-
-    if (OPEN_UNLATCH_MS > 0) {
-      frames.push({
-        transform: `translateY(${unlatchY})`,
-        offset: OPEN_UNLATCH_MS / OPEN_TOTAL_MS,
-        easing: 'linear'
-      });
-    }
-
-    if (OPEN_PAUSE_MS > 0) {
-      frames.push({
-        transform: `translateY(${unlatchY})`,
-        offset: OPEN_PAUSE_END_MS / OPEN_TOTAL_MS,
-        easing: 'linear'
-      });
-    }
-
-    const slideEndMs = OPEN_PAUSE_END_MS + slideMs;
-    const recoilEndMs = slideEndMs + OPEN_RECOIL_MS;
-
-    frames.push({
-      transform: 'translateY(0)',
-      offset: slideEndMs / OPEN_TOTAL_MS,
-      easing: OPEN_RECOIL_MS > 0 ? 'ease-out' : 'linear'
-    });
-
-    if (OPEN_RECOIL_MS > 0) {
-      frames.push({
-        transform: `translateY(${recoilOffsetPx}px)`,
-        offset: (slideEndMs + OPEN_RECOIL_MS / 2) / OPEN_TOTAL_MS,
-        easing: 'ease-in'
-      });
-      frames.push({
-        transform: 'translateY(0)',
-        offset: recoilEndMs / OPEN_TOTAL_MS
-      });
-    }
-
-    if (recoilEndMs < OPEN_TOTAL_MS) {
-      frames.push({ transform: 'translateY(0)', offset: 1 });
-    }
-
-    return frames;
-  }
-
-  function buildCloseKeyframes(closedY: string, pauseY: string, delayMs: number): Keyframe[] {
-    const clampedDelay = Math.min(delayMs, CLOSE_SLIDE_MS);
-    const frames: Keyframe[] = [{ transform: 'translateY(0)', offset: 0, easing: 'linear' }];
-
-    if (clampedDelay > 0 && clampedDelay < CLOSE_SLIDE_MS) {
-      frames.push({
-        transform: 'translateY(0)',
-        offset: clampedDelay / CLOSE_TOTAL_MS,
-        easing: 'linear'
-      });
-    }
-
-    frames.push({
-      transform: `translateY(${pauseY})`,
-      offset: CLOSE_SLIDE_MS / CLOSE_TOTAL_MS,
-      easing: 'linear'
-    });
-
-    if (CLOSE_PAUSE_MS > 0) {
-      frames.push({
-        transform: `translateY(${pauseY})`,
-        offset: (CLOSE_SLIDE_MS + CLOSE_PAUSE_MS) / CLOSE_TOTAL_MS,
-        easing: 'cubic-bezier(0.4, 0, 1, 1)'
-      });
-    }
-
-    frames.push({ transform: `translateY(${closedY})`, offset: 1 });
-    return frames;
-  }
 
   let {
     node,
@@ -126,6 +39,8 @@
     selected = false,
     unlocked = true,
     connectable = false,
+    insertScrub = 0,
+    impactSeq = 0,
     onMeasure
   }: {
     node: LayoutedModuleNode;
@@ -133,6 +48,8 @@
     selected?: boolean;
     unlocked?: boolean;
     connectable?: boolean;
+    insertScrub?: number;
+    impactSeq?: number;
     onMeasure?: (id: string, measurements: NodeMeasurements) => void;
   } = $props();
 
@@ -141,17 +58,58 @@
   let stage1El = $state<HTMLElement | null>(null);
   let platformEl = $state<HTMLElement | null>(null);
   let animState = $state<'idle' | 'opening' | 'closing'>('idle');
+  let unlockPhase = $state<'idle' | 'warming' | 'revealing'>('idle');
+  let unlockSeq = $state(0);
   let prevUnlocked = untrack(() => unlocked);
   let activeAnimations: Animation[] = [];
   let animRunId = 0;
+  let lastImpactSeq = 0;
+  let kickAnimation: Animation | null = null;
+  let rumbleAnimation: Animation | null = null;
+  let unlockPhaseTimer: ReturnType<typeof setTimeout> | null = null;
+  let frameTrackTimer: ReturnType<typeof setTimeout> | null = null;
+  let trackFrames = $state(false);
 
   const isVertical = $derived(axis === 'y');
+  const isPoweredVisual = $derived(unlocked && unlockPhase !== 'warming');
+  const ledPhase = $derived<'off' | 'warming' | 'igniting' | 'on'>(
+    unlockPhase === 'warming'
+      ? 'warming'
+      : unlockPhase === 'revealing'
+        ? 'igniting'
+        : isPoweredVisual
+          ? 'on'
+          : 'off'
+  );
+
+  const chassisGlow = $derived.by(() => {
+    const scrub = Math.max(0, Math.min(1, insertScrub));
+    if (!selected && scrub <= 0.01) return undefined;
+    const strength = selected ? Math.max(0.4, scrub) : scrub;
+    const ringMix = Math.round((0.4 + strength * 0.55) * 100);
+    const ringWidth = (2.5 + strength * 3.5).toFixed(1);
+    const innerBlur = Math.round(18 + strength * 18);
+    const outerBlur = Math.round(32 + strength * 22);
+    const innerAlpha = Math.round((0.3 + strength * 0.45) * 100);
+    const outerAlpha = Math.round((0.2 + strength * 0.4) * 100);
+    return `0 0 0 ${ringWidth}px color-mix(in srgb, var(--color-primary) ${ringMix}%, var(--color-glow-brass)), 0 0 ${innerBlur}px color-mix(in srgb, var(--color-glow-brass) ${innerAlpha}%, transparent), 0 0 ${outerBlur}px color-mix(in srgb, var(--color-primary) ${outerAlpha}%, transparent)`;
+  });
 
   function cancelActiveAnimations() {
     for (const anim of activeAnimations) {
       anim.cancel();
     }
     activeAnimations = [];
+    if (unlockPhaseTimer !== null) {
+      clearTimeout(unlockPhaseTimer);
+      unlockPhaseTimer = null;
+    }
+    if (frameTrackTimer !== null) {
+      clearTimeout(frameTrackTimer);
+      frameTrackTimer = null;
+    }
+    rumbleAnimation?.cancel();
+    rumbleAnimation = null;
   }
 
   function runPlatformAnimation(opening: boolean) {
@@ -164,12 +122,11 @@
       typeof platformEl.animate !== 'function'
     ) {
       animState = 'idle';
+      unlockPhase = 'idle';
       return;
     }
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = prefersReducedMotion();
     const duration = reducedMotion ? 2 : opening ? OPEN_TOTAL_MS : CLOSE_TOTAL_MS;
 
     const stage1Frames = opening
@@ -182,6 +139,33 @@
     const runId = ++animRunId;
     animState = opening ? 'opening' : 'closing';
 
+    if (opening && !reducedMotion) {
+      trackFrames = false;
+      frameTrackTimer = setTimeout(() => {
+        if (runId !== animRunId) return;
+        frameTrackTimer = null;
+        trackFrames = true;
+      }, OPEN_DELAY_MS);
+    } else {
+      trackFrames = true;
+    }
+
+    if (opening && !reducedMotion) {
+      unlockSeq += 1;
+      unlockPhase = 'warming';
+      unlockPhaseTimer = setTimeout(() => {
+        if (runId !== animRunId) return;
+        unlockPhaseTimer = null;
+        unlockPhase = 'revealing';
+      }, POWER_ON_DELAY_MS);
+
+      if (chassisEl && typeof chassisEl.animate === 'function') {
+        rumbleAnimation = chassisEl.animate(CHASSIS_RUMBLE_KEYFRAMES, CHASSIS_RUMBLE_OPTIONS);
+      }
+    } else {
+      unlockPhase = 'idle';
+    }
+
     const stage1Anim = stage1El.animate(stage1Frames, { duration, fill: 'forwards' });
     const stage2Anim = platformEl.animate(stage2Frames, { duration, fill: 'forwards' });
     activeAnimations = [stage1Anim, stage2Anim];
@@ -189,8 +173,20 @@
     stage2Anim.onfinish = () => {
       if (runId !== animRunId) return;
       animState = 'idle';
+      unlockPhase = 'idle';
+      trackFrames = false;
       cancelActiveAnimations();
     };
+  }
+
+  function runChassisKick() {
+    if (!chassisEl || typeof chassisEl.animate !== 'function') return;
+    if (prefersReducedMotion()) return;
+
+    kickAnimation?.cancel();
+    kickAnimation = chassisEl.animate(buildChassisKickKeyframes(isVertical), {
+      duration: KICK_DURATION_MS
+    });
   }
 
   $effect(() => {
@@ -201,9 +197,17 @@
     }
   });
 
+  $effect(() => {
+    if (impactSeq > lastImpactSeq) {
+      lastImpactSeq = impactSeq;
+      untrack(() => runChassisKick());
+    }
+  });
+
   onDestroy(() => {
     animRunId++;
     cancelActiveAnimations();
+    kickAnimation?.cancel();
   });
 
   function measure() {
@@ -239,7 +243,7 @@
     let shouldTrackFrames = false;
     if (vertical) {
       void unlocked;
-      shouldTrackFrames = animState !== 'idle';
+      shouldTrackFrames = animState !== 'idle' && trackFrames;
     }
 
     untrack(() => measure());
@@ -262,7 +266,12 @@
     {style}
     onpointerdown={(e) => e.stopPropagation()}
   >
-    <TsJack showHalo={connectable} />
+    <JackHalo
+      active={connectable}
+      charge={insertScrub}
+      class="absolute inset-0 pointer-events-none"
+    />
+    <TsJack class="relative" />
   </div>
 {/snippet}
 
@@ -274,17 +283,24 @@
   <div
     bind:this={chassisEl}
     data-module-node
-    class="pointer-events-auto relative z-30 rounded-3xl border-2 border-border bg-surface text-text-primary shadow-md flex items-center"
+    class="pointer-events-auto relative z-30 rounded-3xl border-2 text-text-primary flex items-center transition-[background-color,border-color,box-shadow] duration-500 {isPoweredVisual
+      ? 'chassis-powered bg-surface border-primary/45 dark:border-primary/50 shadow-md'
+      : unlockPhase === 'warming'
+        ? 'chassis-dormant chassis-warming bg-base-200 dark:bg-slate-900/90 border-amber-400/75 dark:border-amber-400/70 shadow-sm'
+        : 'chassis-dormant bg-base-200 dark:bg-slate-900/90 border-slate-300/80 dark:border-slate-700/80 shadow-sm'}"
     class:px-12={!isVertical}
     class:py-7={!isVertical}
     class:px-8={isVertical}
     class:py-6={isVertical}
-    class:ring-4={selected}
-    class:ring-primary={selected}
+    style:box-shadow={chassisGlow}
   >
     {#if !isVertical}
       {@render inputJack('', 'left-0 top-1/2 -translate-x-full -translate-y-1/2')}
     {/if}
+
+    <ModuleUnlockEffects active={animState === 'opening'} seq={unlockSeq} />
+
+    <ModulePowerLed phase={ledPhase} class="absolute right-5 top-1/2 -translate-y-1/2" />
 
     {#if unlocked}
       <a
@@ -311,7 +327,7 @@
 
   <div
     class="relative z-10 -mt-3 pt-3 pointer-events-none"
-    style="clip-path: inset(0 -80px -100px -80px);"
+    style="clip-path: inset(0 -180px -200px -180px);"
   >
     <div
       bind:this={stage1El}

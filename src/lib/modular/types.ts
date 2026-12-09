@@ -56,3 +56,15 @@ export interface PlugPose {
   /** Vertical lift factor (`1` = held/free in air, `0` = seated), used to scale shadow offset. */
   lift: number;
 }
+
+/** One-shot animation kind triggered when crossing a jack insertion threshold. */
+export type PatchBurstKind = 'engage' | 'detent' | 'impact';
+
+/** World-space one-shot particle/ring burst decoupled from pointer scrub progress. */
+export interface PatchBurst {
+  id: number;
+  kind: PatchBurstKind;
+  pos: Vec2;
+  /** Inward plug angle in degrees (`0` = right, `-90` = up). */
+  angleDeg: number;
+}

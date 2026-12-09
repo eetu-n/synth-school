@@ -1,7 +1,7 @@
 <svelte:options namespace="svg" />
 
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import {
     CableSpringAnimation,
     computeCableVisuals,
@@ -9,6 +9,7 @@
   } from '$lib/modular/cableGeometry';
   import type { Port, Vec2 } from '$lib/modular/types';
   import TsPlug from './TsPlug.svelte';
+  import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 
   let {
     sourcePort,
@@ -18,6 +19,7 @@
     slack = 1.0,
     dragging = false,
     scrub = 1,
+    impactSeq = 0,
     targetId,
     onStartReconnect,
     onDisconnect
@@ -29,6 +31,7 @@
     slack?: number;
     dragging?: boolean;
     scrub?: number;
+    impactSeq?: number;
     targetId?: string;
     onStartReconnect?: (targetId: string, event: PointerEvent) => void;
     onDisconnect?: (targetId: string) => void;
@@ -39,8 +42,30 @@
     dynamicOffset = d;
   });
 
+  const SEAT_IMPULSE_AXIAL = 7;
+  const SEAT_IMPULSE_LATERAL = 5.5;
+  const SURGE_GLOW_WIDTH = 22;
+  const SURGE_CORE_WIDTH = 6.5;
+
+  let surgeKey = $state(0);
+  let lastImpactSeq = 0;
+
   $effect(() => {
     springAnim.trackEndpoints(sourcePort.pos.x, sourcePort.pos.y, targetPos.x, targetPos.y);
+  });
+
+  $effect(() => {
+    if (!dragging && impactSeq > lastImpactSeq) {
+      lastImpactSeq = impactSeq;
+      untrack(() => {
+        surgeKey += 1;
+        if (prefersReducedMotion()) return;
+        springAnim.applyImpulse2D(
+          -targetDir.x * SEAT_IMPULSE_AXIAL + targetDir.y * SEAT_IMPULSE_LATERAL,
+          -targetDir.y * SEAT_IMPULSE_AXIAL - targetDir.x * SEAT_IMPULSE_LATERAL
+        );
+      });
+    }
   });
 
   onDestroy(() => {
@@ -172,6 +197,32 @@
       stroke-linecap="round"
     />
 
+    <!-- Energy surge pulse traveling source -> target upon seating -->
+    {#key surgeKey}
+      {#if surgeKey > 0 && !dragging}
+        <path
+          d={visuals.path}
+          pathLength={1}
+          fill="none"
+          stroke={color}
+          stroke-width={SURGE_GLOW_WIDTH}
+          stroke-linecap="round"
+          stroke-dasharray="0.24 1.3"
+          class="cable-surge-glow"
+        />
+        <path
+          d={visuals.path}
+          pathLength={1}
+          fill="none"
+          stroke="var(--color-glow-cream)"
+          stroke-width={SURGE_CORE_WIDTH}
+          stroke-linecap="round"
+          stroke-dasharray="0.18 1.3"
+          class="cable-surge-core"
+        />
+      {/if}
+    {/key}
+
     <!-- Transparent hit area for hover strumming interaction -->
     {#if !dragging}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -208,6 +259,7 @@
         insertion={visuals.plugPose.insertion}
         angle={visuals.plugPose.angleDeg}
         animate={!dragging}
+        {impactSeq}
       />
     </g>
   </g>
@@ -228,3 +280,55 @@
     />
   {/if}
 {/if}
+
+<style>
+  .cable-surge-glow {
+    animation: cable-surge 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .cable-surge-core {
+    animation: cable-surge-core 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes cable-surge {
+    0% {
+      stroke-dashoffset: 0.24;
+      opacity: 0;
+    }
+    18% {
+      opacity: 0.55;
+    }
+    85% {
+      opacity: 0.42;
+    }
+    100% {
+      stroke-dashoffset: -1.1;
+      opacity: 0;
+    }
+  }
+
+  @keyframes cable-surge-core {
+    0% {
+      stroke-dashoffset: 0.24;
+      opacity: 0;
+    }
+    18% {
+      opacity: 0.95;
+    }
+    85% {
+      opacity: 0.75;
+    }
+    100% {
+      stroke-dashoffset: -1.1;
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cable-surge-glow,
+    .cable-surge-core {
+      animation: none;
+      opacity: 0;
+    }
+  }
+</style>
