@@ -38,6 +38,7 @@
         options,
         generateRound,
         questionCount = 1,
+        requireStreak = false,
         allowMoreQuestions = false,
         optionView,
         extra,
@@ -59,6 +60,7 @@
     let generation = $state(0);
 
     const targetCount = $derived(Math.max(1, Math.floor(questionCount)));
+    const isStreakMode = $derived(Boolean(generateRound && requireStreak));
     const staticRounds = $derived(normalizeStaticRounds(options));
     const rounds = $derived(generateRound ? generatedRounds : staticRounds);
     const totalRounds = $derived(rounds.length);
@@ -66,6 +68,7 @@
         generateRound && generatedRounds.length === 0 ? targetCount : totalRounds
     );
 
+    let streak = $state(0);
     let allCompleted = $state(false);
     let orderedIds = $state<Array<string | number>>([]);
     let selectedId = $state<string | number | null>(null);
@@ -80,22 +83,27 @@
         if (generateRound) return;
         void staticQuizKey;
         currentRound = 0;
+        streak = 0;
         allCompleted = false;
     });
 
     $effect(() => {
         const gen = generateRound;
         const count = targetCount;
+        const streakMode = isStreakMode;
         if (!gen) {
             untrack(() => {
                 generatedRounds = [];
+                streak = 0;
             });
             return;
         }
         untrack(() => {
-            generatedRounds = Array.from({ length: count }, (_, i) =>
+            const initialCount = streakMode ? 1 : count;
+            generatedRounds = Array.from({ length: initialCount }, (_, i) =>
                 normalizeGeneratedRound(gen(i))
             );
+            streak = 0;
             generation += 1;
             currentRound = 0;
             allCompleted = false;
@@ -103,7 +111,16 @@
     });
 
     const currentOptions = $derived(rounds[currentRound]?.options ?? []);
-    const hasMoreRounds = $derived(currentRound < totalRounds - 1);
+    const hasMoreRounds = $derived(isStreakMode ? !allCompleted : currentRound < totalRounds - 1);
+    const leftHeading = $derived(
+        isStreakMode
+            ? targetCount > 1
+                ? `Streak ${streak} / ${targetCount}`
+                : "Knowledge Check"
+            : displayTotalRounds > 1
+              ? `Question ${currentRound + 1} / ${displayTotalRounds}`
+              : "Knowledge Check"
+    );
     const currentQuestion = $derived(
         rounds[currentRound]?.question ??
             (Array.isArray(question)
@@ -138,12 +155,18 @@
     }
 
     function submit() {
-        if (selectedId === null) return;
+        if (selectedId === null || isSubmitted) return;
         isSubmitted = true;
         const selectedOption = currentOptions.find((o) => o.id === selectedId);
         if (selectedOption?.isCorrect) {
             isCorrectAnswer = true;
-            if (!hasMoreRounds) {
+            if (isStreakMode) {
+                streak += 1;
+                if (streak >= targetCount && !allCompleted) {
+                    allCompleted = true;
+                    onCorrect?.();
+                }
+            } else if (!hasMoreRounds) {
                 if (!allCompleted) {
                     allCompleted = true;
                     onCorrect?.();
@@ -151,6 +174,9 @@
             }
         } else if (selectedOption) {
             isCorrectAnswer = false;
+            if (isStreakMode) {
+                streak = 0;
+            }
             onIncorrect?.(selectedOption);
         }
     }
@@ -161,16 +187,24 @@
         isCorrectAnswer = false;
     }
 
+    function appendGeneratedRound() {
+        if (!generateRound) return;
+        const nextRoundData = normalizeGeneratedRound(generateRound(generatedRounds.length));
+        generatedRounds = [...generatedRounds, nextRoundData];
+        currentRound = generatedRounds.length - 1;
+    }
+
     function nextRound() {
+        if (isStreakMode) {
+            appendGeneratedRound();
+            return;
+        }
         if (!hasMoreRounds) return;
         currentRound += 1;
     }
 
     function addMoreQuestion() {
-        if (!generateRound) return;
-        const nextRoundData = normalizeGeneratedRound(generateRound(generatedRounds.length));
-        generatedRounds = [...generatedRounds, nextRoundData];
-        currentRound = generatedRounds.length - 1;
+        appendGeneratedRound();
     }
 </script>
 
@@ -352,7 +386,7 @@
 
 {#snippet renderActions({ nextHref }: { nextHref: string | null })}
     <div class="flex items-center gap-4">
-        {#if isSubmitted && isCorrectAnswer && hasMoreRounds}
+        {#if isSubmitted && hasMoreRounds && (isCorrectAnswer || isStreakMode)}
             <button
                 type="button"
                 onclick={nextRound}
@@ -361,7 +395,7 @@
                 Next Question
             </button>
         {:else}
-            {#if isSubmitted && !isCorrectAnswer}
+            {#if isSubmitted && !isCorrectAnswer && !isStreakMode}
                 <button
                     type="button"
                     onclick={reset}
@@ -369,7 +403,7 @@
                 >
                     Try Again
                 </button>
-            {:else if isSubmitted && isCorrectAnswer && allowMoreQuestions && generateRound}
+            {:else if isSubmitted && (isCorrectAnswer || isStreakMode) && allowMoreQuestions && generateRound}
                 <button
                     type="button"
                     onclick={addMoreQuestion}
@@ -379,7 +413,7 @@
                 </button>
             {/if}
 
-            {#if isSubmitted && isCorrectAnswer && !hasMoreRounds && nextHref}
+            {#if isSubmitted && (isCorrectAnswer || isStreakMode) && !hasMoreRounds && nextHref}
                 <a
                     href={nextHref}
                     class="inline-flex items-center justify-center px-8 md:px-12 py-3 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary-variant hover:shadow-xl hover:no-underline transition-all active:scale-95 text-base md:text-lg whitespace-nowrap"
@@ -402,7 +436,7 @@
 
 <Quiz
     question={currentQuestion}
-    leftHeading={displayTotalRounds > 1 ? `Question ${currentRound + 1} / ${displayTotalRounds}` : "Knowledge Check"}
+    {leftHeading}
     {layout}
     {audioMode}
     {audioOverlay}

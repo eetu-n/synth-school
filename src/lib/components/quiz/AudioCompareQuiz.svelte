@@ -28,6 +28,7 @@
         void mcProps.options;
         void mcProps.generateRound;
         void mcProps.questionCount;
+        void mcProps.requireStreak;
         activeOption = null;
         lastActiveOption = null;
     });

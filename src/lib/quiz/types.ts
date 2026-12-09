@@ -141,6 +141,8 @@ export interface MultipleChoiceProps<T = unknown> {
     generateRound?: RoundGenerator<T>;
     /** Initial number of generated rounds when `generateRound` is set (default `1`). */
     questionCount?: number;
+    /** When `true` with `generateRound`, requires `questionCount` consecutive correct answers to pass; a wrong answer resets the streak and advances to a new generated round. */
+    requireStreak?: boolean;
     /** Shows a "More Questions" action after passing so learners can append extra generated rounds without revoking `passed`. */
     allowMoreQuestions?: boolean;
     optionView?: Snippet<[OptionViewContext<T>]>;
