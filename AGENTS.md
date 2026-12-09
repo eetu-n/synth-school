@@ -27,5 +27,6 @@
 - This project uses **Svelte 5**, so make sure to work in runes mode.
 - This project uses typescript, so strict type compliance wherever possible
 - Styling is handled via **Tailwind CSS** (v4).
+- Never hard-code colors (hex, `rgb()`, `rgba()`) in components. Define them as theme tokens in `src/app.css` (light in `@theme`/`@theme static`, dark overrides in `:root.dark`) and reference them via `var(--color-*)`, using `color-mix()` for alpha. Plain `white`/`black`/`transparent` keywords are fine.
 - Keep audio routing, visualization wiring, and interactive state logic in reusable components rather than in route `+page.svelte` files; page files should stay declarative and primarily configure components with content and options.
 
