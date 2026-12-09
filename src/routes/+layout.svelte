@@ -35,6 +35,30 @@
     $effect(() => {
         studentProgress.markLessonVisited($page.url.pathname);
     });
+
+    $effect(() => {
+        if (!browser) return;
+
+        const preventGesture = (event: Event) => event.preventDefault();
+        const preventMultiTouch = (event: TouchEvent) => {
+            if (event.touches.length > 1) event.preventDefault();
+        };
+        const preventCtrlWheel = (event: WheelEvent) => {
+            if (event.ctrlKey) event.preventDefault();
+        };
+
+        document.addEventListener('gesturestart', preventGesture, { passive: false });
+        document.addEventListener('gesturechange', preventGesture, { passive: false });
+        document.addEventListener('touchmove', preventMultiTouch, { passive: false });
+        document.addEventListener('wheel', preventCtrlWheel, { passive: false });
+
+        return () => {
+            document.removeEventListener('gesturestart', preventGesture);
+            document.removeEventListener('gesturechange', preventGesture);
+            document.removeEventListener('touchmove', preventMultiTouch);
+            document.removeEventListener('wheel', preventCtrlWheel);
+        };
+    });
 </script>
 
 <svelte:head>
