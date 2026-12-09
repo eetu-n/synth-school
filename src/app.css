@@ -12,6 +12,7 @@
     --color-text-secondary: #94a3b8;
     --color-primary: #2dd4bf;
     --color-primary-variant: #14b8a6;
+    --color-accent: #a78bfa;
     --color-surface: #1e293b;
     --color-border: #334155;
     --color-grid: #475569;
@@ -24,6 +25,14 @@
     --color-passband: rgba(45, 212, 191, 0.8);
     --color-stopband: rgba(248, 113, 113, 0.8);
     --color-transitionband: rgba(250, 204, 21, 0.8);
+    --color-led-bezel-from: #1e293b;
+    --color-led-bezel-to: #0f172a;
+    --color-led-bezel-border: #475569;
+    --color-led-bezel-inset: rgba(0, 0, 0, 0.7);
+    --color-led-bezel-rim: rgba(255, 255, 255, 0.08);
+    --color-led-off-from: #334155;
+    --color-led-off-mid: #1e293b;
+    --color-led-off-to: #0f172a;
     /* DaisyUI-compatible base tokens */
     --color-base-100: #1e293b;
     --color-base-200: #0f172a;
@@ -95,6 +104,7 @@
   --color-primary: #1fb0a8;
   --color-primary-variant: #1a9b93;
   --color-secondary: #e87953;
+  --color-accent: #8b5cf6;
   --color-surface: #ffffff;
   --color-border: #e2e8f0;
   --color-grid: #cbd5e1;
@@ -266,4 +276,24 @@ input[type="range"]::-moz-range-thumb {
 
 svg {
     fill: currentColor;
+}
+
+@theme static {
+  --color-glow-gold: #fbbf24;
+  --color-glow-amber: #f59e0b;
+  --color-glow-amber-light: #fcd34d;
+  --color-glow-amber-deep: #b45309;
+  --color-glow-brass: #e3a857;
+  --color-glow-pale: #fde68a;
+  --color-glow-cream: #fef3c7;
+  --color-glow-lavender: #ede9fe;
+  --color-primary-deep: #0f766e;
+  --color-led-bezel-from: #cbd5e1;
+  --color-led-bezel-to: #94a3b8;
+  --color-led-bezel-border: #94a3b8;
+  --color-led-bezel-inset: rgba(15, 23, 42, 0.35);
+  --color-led-bezel-rim: rgba(255, 255, 255, 0.6);
+  --color-led-off-from: #64748b;
+  --color-led-off-mid: #475569;
+  --color-led-off-to: #334155;
 }
