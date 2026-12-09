@@ -1,85 +1,22 @@
-<script module lang="ts">
-  const HALO_MASK_RADIUS = 50;
-  const HALO_MASK_STEPS = 12;
-  const HALO_RAY_INDICES = Array.from({ length: 24 }, (_, i) => i);
-  const haloMaskSectors = Array.from({ length: HALO_MASK_STEPS }, (_, step) => {
-    const k = step + 1;
-    const t = k / HALO_MASK_STEPS;
-    const prevT = step / HALO_MASK_STEPS;
-    const targetAlpha = t * t * (3 - 2 * t);
-    const prevAlpha = prevT * prevT * (3 - 2 * prevT);
-    const opacity = (targetAlpha - prevAlpha) / (1 - prevAlpha);
-
-    const halfAngleRad = ((36 - step * 2) * Math.PI) / 180;
-    const endX = -HALO_MASK_RADIUS * Math.cos(halfAngleRad);
-    const endY = HALO_MASK_RADIUS * Math.sin(halfAngleRad);
-
-    return {
-      d: `M 0 0 L ${endX} ${-endY} A ${HALO_MASK_RADIUS} ${HALO_MASK_RADIUS} 0 0 0 ${endX} ${endY} Z`,
-      opacity
-    };
-  });
-</script>
-
 <script lang="ts">
-  import { JACK_LENGTH } from '$lib/modular/geometry';
+  import { JACK_HEIGHT, JACK_LENGTH } from '$lib/modular/geometry';
 
   let {
-    showHalo = false,
     class: className = ''
   }: {
-    showHalo?: boolean;
     class?: string;
   } = $props();
-
-  const width = JACK_LENGTH;
-  const height = 45;
-
-  const uid = $props.id();
-  const radialGradId = `jack-halo-grad-${uid}`;
-  const maskId = `jack-halo-mask-${uid}`;
 </script>
 
 <svg
-  {width}
-  {height}
-  viewBox="0 {-height / 2} {width} {height}"
+  width={JACK_LENGTH}
+  height={JACK_HEIGHT}
+  viewBox="0 {-JACK_HEIGHT / 2} {JACK_LENGTH} {JACK_HEIGHT}"
   fill="none"
   xmlns="http://www.w3.org/2000/svg"
   overflow="visible"
   class="block select-none {className}"
 >
-  {#if showHalo}
-    <defs>
-      <radialGradient id={radialGradId} cx="0" cy="0" r="46" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
-        <stop offset="55%" stop-color="#ffffff" stop-opacity="1" />
-        <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-      </radialGradient>
-      <mask id={maskId} maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120">
-        {#each haloMaskSectors as sector, idx (idx)}
-          <path d={sector.d} fill="url(#{radialGradId})" opacity={sector.opacity} />
-        {/each}
-      </mask>
-    </defs>
-
-    <g transform="translate(1.5, 0)" mask="url(#{maskId})" class="pointer-events-none">
-      <circle r="32" fill="#E3A857" opacity="0.16" />
-      <g class="jack-halo-rays">
-        {#each HALO_RAY_INDICES as i (i)}
-          {@const isLong = i % 2 === 0}
-          <path
-            d={isLong
-              ? 'M 1.2 -0.35 L 41 -3.4 Q 43.2 0 41 3.4 L 1.2 0.35 Z'
-              : 'M 1.2 -0.25 L 31 -2.3 Q 33 0 31 2.3 L 1.2 0.25 Z'}
-            fill="#E3A857"
-            opacity={isLong ? 0.55 : 0.35}
-            transform="rotate({i * 15})"
-          />
-        {/each}
-      </g>
-    </g>
-  {/if}
 
   <!-- Panel washer / flange flush against module edge (x = 25) -->
   <rect
@@ -174,19 +111,3 @@
     class="fill-slate-950"
   />
 </svg>
-
-<style>
-  .jack-halo-rays {
-    animation: jack-halo-spin 12s linear infinite;
-    transform-origin: 0px 0px;
-  }
-
-  @keyframes jack-halo-spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-</style>
