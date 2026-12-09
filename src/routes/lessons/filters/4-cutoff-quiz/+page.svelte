@@ -3,10 +3,11 @@
 </script>
 
 <FilterCompareQuiz
-    question="Comparing only the filter curves without audio, which lowpass filter cutoff is lower?"
-    questionCount={3}
+    question="Which lowpass filter cutoff is lower?"
+    questionCount={5}
+    requireStreak={true}
     allowMoreQuestions={true}
-    audioMode="silent"
+    audioMode="audible"
     random={{ compare: "cutoff", goal: "lowest" }}
-    showFrequency={true}
+    showFrequency={false}
 />
