@@ -12,6 +12,7 @@ export class RackViewport {
   isPanning = $state(false);
 
   private measurements = $state<Record<string, NodeMeasurements>>({});
+  private measuredAxis = $state<Record<string, RackAxis>>({});
   private getNodes: () => ModuleNode[];
   private panStart = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
   private capturedPointerId: number | null = null;
@@ -33,6 +34,12 @@ export class RackViewport {
   rackWidth = $derived(this.layout.rackWidth);
   rackHeight = $derived(this.layout.rackHeight);
   nodeMap = $derived(new Map(this.layoutedNodes.map((n) => [n.id, n])));
+  isReady = $derived.by(
+    () =>
+      this.containerWidth > 0 &&
+      this.containerHeight > 0 &&
+      this.getNodes().every((node) => this.measuredAxis[node.id] === this.axis)
+  );
 
   constructor(getNodes: () => ModuleNode[]) {
     this.getNodes = getNodes;
@@ -121,6 +128,9 @@ export class RackViewport {
   }
 
   updateMeasurements(id: string, next: NodeMeasurements) {
+    if (this.measuredAxis[id] !== this.axis) {
+      this.measuredAxis[id] = this.axis;
+    }
     const prev = this.measurements[id];
     if (
       prev &&

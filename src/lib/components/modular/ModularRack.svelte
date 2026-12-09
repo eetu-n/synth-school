@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
+  import { fade } from 'svelte/transition';
   import SynthModuleNode from './SynthModuleNode.svelte';
   import PatchCable from './PatchCable.svelte';
   import TsPlug from './TsPlug.svelte';
@@ -11,6 +12,7 @@
   import { RackController } from '$lib/modular/rackController.svelte';
   import { studentProgress } from '$lib/curriculum/progress.svelte';
   import { getDevMode } from '$lib/utils/devMode.svelte';
+  import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 
   let {
     nodes = [],
@@ -24,6 +26,7 @@
 
   const devMode = getDevMode();
   const activePatches = $derived(patches ?? studentProgress.patches);
+  let hasLoaded = $state(false);
 
   const controller = new RackController({
     getNodes: () => nodes,
@@ -45,6 +48,12 @@
   });
 
   $effect(() => {
+    if (!hasLoaded && controller.viewport.isReady) {
+      hasLoaded = true;
+    }
+  });
+
+  $effect(() => {
     const drag = controller.displayedDrag;
     const targetId = drag?.hoveredTargetId ?? null;
     const scrub = drag?.scrub ?? 0;
@@ -59,25 +68,27 @@
   }
 </script>
 
-<div
-  bind:this={controller.viewport.containerEl}
-  bind:clientWidth={controller.viewport.containerWidth}
-  bind:clientHeight={controller.viewport.containerHeight}
-  data-pan-target
-  class="modular-rack relative w-full h-full min-h-[500px] flex-grow overflow-x-auto select-none"
-  class:overflow-y-hidden={controller.viewport.axis === 'x'}
-  class:overflow-y-auto={controller.viewport.axis === 'y'}
-  class:cursor-grab={!controller.activeDrag && !controller.viewport.isPanning}
-  class:cursor-grabbing={controller.viewport.isPanning}
-  onwheel={(e) => controller.viewport.handleWheel(e)}
-  onpointerdown={(e) => controller.handleContainerPointerDown(e)}
-  onpointermove={(e) => controller.handlePointerMove(e)}
-  onpointerup={(e) => controller.handlePointerUp(e)}
-  onpointercancel={(e) => controller.handlePointerCancel(e)}
-  onlostpointercapture={(e) => controller.handlePointerCancel(e)}
-  role="region"
-  aria-label="Modular Synthesizer Learning Rack"
->
+<div class="relative w-full h-full min-h-[500px] flex-grow">
+  <div
+    bind:this={controller.viewport.containerEl}
+    bind:clientWidth={controller.viewport.containerWidth}
+    bind:clientHeight={controller.viewport.containerHeight}
+    data-pan-target
+    class="modular-rack relative w-full h-full overflow-x-auto select-none"
+    class:invisible={!hasLoaded}
+    class:overflow-y-hidden={controller.viewport.axis === 'x'}
+    class:overflow-y-auto={controller.viewport.axis === 'y'}
+    class:cursor-grab={!controller.activeDrag && !controller.viewport.isPanning}
+    class:cursor-grabbing={controller.viewport.isPanning}
+    onwheel={(e) => controller.viewport.handleWheel(e)}
+    onpointerdown={(e) => controller.handleContainerPointerDown(e)}
+    onpointermove={(e) => controller.handlePointerMove(e)}
+    onpointerup={(e) => controller.handlePointerUp(e)}
+    onpointercancel={(e) => controller.handlePointerCancel(e)}
+    onlostpointercapture={(e) => controller.handlePointerCancel(e)}
+    role="region"
+    aria-label="Modular Synthesizer Learning Rack"
+  >
   <div
     class="world relative"
     style="width: {controller.viewport.rackWidth > 0 ? `${controller.viewport.rackWidth}px` : '100%'}; height: {controller.viewport.rackHeight}px;"
@@ -206,4 +217,18 @@
       <PatchBurstEffects bursts={controller.feedback.activeBursts} />
     </svg>
   </div>
+  </div>
+
+  {#if !hasLoaded}
+    <div
+      out:fade={{ duration: prefersReducedMotion() ? 0 : 150 }}
+      role="status"
+      aria-label="Loading"
+      class="absolute inset-0 z-40 flex items-center justify-center bg-background"
+    >
+      <div
+        class="w-8 h-8 rounded-full border-[3px] border-border border-t-primary animate-spin motion-reduce:animate-none"
+      ></div>
+    </div>
+  {/if}
 </div>
