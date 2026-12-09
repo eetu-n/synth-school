@@ -41,13 +41,7 @@
   onDestroy(() => controller.destroy());
 
   $effect(() => {
-    controller.syncMobileScroll(
-      controller.axis,
-      controller.containerWidth,
-      controller.containerHeight,
-      controller.rackWidth,
-      controller.rackHeight
-    );
+    controller.viewport.syncMobileScroll();
   });
 
   $effect(() => {
@@ -66,16 +60,16 @@
 </script>
 
 <div
-  bind:this={controller.containerEl}
-  bind:clientWidth={controller.containerWidth}
-  bind:clientHeight={controller.containerHeight}
+  bind:this={controller.viewport.containerEl}
+  bind:clientWidth={controller.viewport.containerWidth}
+  bind:clientHeight={controller.viewport.containerHeight}
   data-pan-target
   class="modular-rack relative w-full h-full min-h-[500px] flex-grow overflow-x-auto select-none"
-  class:overflow-y-hidden={controller.axis === 'x'}
-  class:overflow-y-auto={controller.axis === 'y'}
-  class:cursor-grab={!controller.activeDrag && !controller.isPanning}
-  class:cursor-grabbing={controller.isPanning}
-  onwheel={(e) => controller.handleWheel(e)}
+  class:overflow-y-hidden={controller.viewport.axis === 'x'}
+  class:overflow-y-auto={controller.viewport.axis === 'y'}
+  class:cursor-grab={!controller.activeDrag && !controller.viewport.isPanning}
+  class:cursor-grabbing={controller.viewport.isPanning}
+  onwheel={(e) => controller.viewport.handleWheel(e)}
   onpointerdown={(e) => controller.handleContainerPointerDown(e)}
   onpointermove={(e) => controller.handlePointerMove(e)}
   onpointerup={(e) => controller.handlePointerUp(e)}
@@ -86,7 +80,7 @@
 >
   <div
     class="world relative"
-    style="width: {controller.rackWidth > 0 ? `${controller.rackWidth}px` : '100%'}; height: {controller.rackHeight}px;"
+    style="width: {controller.viewport.rackWidth > 0 ? `${controller.viewport.rackWidth}px` : '100%'}; height: {controller.viewport.rackHeight}px;"
   >
     <!-- Background dot grid layer (z-0) -->
     <svg class="absolute inset-0 w-full h-full pointer-events-none z-0">
@@ -105,27 +99,27 @@
       <rect width="100%" height="100%" fill="url(#rack-dots)" data-pan-target class="pointer-events-auto" />
       <RackGridRipple
         bursts={controller.feedback.activeBursts}
-        rackWidth={controller.rackWidth}
-        rackHeight={controller.rackHeight}
+        rackWidth={controller.viewport.rackWidth}
+        rackHeight={controller.viewport.rackHeight}
       />
     </svg>
 
     <!-- HTML Nodes Layer (z-10) -->
     <div class="absolute inset-0 pointer-events-none z-10">
-      {#each controller.layoutedNodes as node (node.id)}
+      {#each controller.viewport.layoutedNodes as node (node.id)}
         <div
           class="absolute pointer-events-auto"
           style="left: {node.position.x}px; top: {node.position.y}px;"
         >
           <SynthModuleNode
             {node}
-            axis={controller.axis}
+            axis={controller.viewport.axis}
             unlocked={controller.isNodeUnlocked(node.id)}
             connectable={controller.isConnectable(node.id)}
             selected={controller.displayedDrag?.hoveredTargetId === node.id}
             insertScrub={controller.getTargetInsertScrub(node.id)}
             impactSeq={controller.feedback.getKickSeq(node.id)}
-            onMeasure={(id, m) => controller.updateMeasurements(id, m)}
+            onMeasure={(id, m) => controller.viewport.updateMeasurements(id, m)}
           />
         </div>
       {/each}
@@ -136,9 +130,9 @@
       {#each Object.entries(activePatches) as [targetId, patch] (targetId)}
         {@const drag = controller.displayedDrag}
         {@const isReconnecting = drag?.type === 'reconnect' && drag.originalTargetId === targetId}
-        {@const sourceNode = controller.getNode(patch.sourceId)}
+        {@const sourceNode = controller.viewport.getNode(patch.sourceId)}
         {@const sourcePort = sourceNode?.ports.outputs[patch.outputIndex]}
-        {@const targetNode = controller.getNode(targetId)}
+        {@const targetNode = controller.viewport.getNode(targetId)}
         {#if sourcePort && targetNode}
           <PatchCable
             {targetId}
@@ -158,7 +152,7 @@
 
       {#if controller.displayedDrag?.type === 'new'}
         {@const drag = controller.displayedDrag}
-        {@const sourceNode = controller.getNode(drag.sourceId)}
+        {@const sourceNode = controller.viewport.getNode(drag.sourceId)}
         {@const sourcePort = sourceNode?.ports.outputs[drag.outputIndex]}
         {#if sourcePort}
           <PatchCable
@@ -171,7 +165,7 @@
         {/if}
       {/if}
 
-      {#each controller.layoutedNodes as node (node.id)}
+      {#each controller.viewport.layoutedNodes as node (node.id)}
         {@const hitHalf = node.ports.outputs.length > 1 ? 16 : 20}
         {#each node.ports.outputs as output, outputIndex (outputIndex)}
           {#if controller.isOutputAvailable(node.id, outputIndex)}
