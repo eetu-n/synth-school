@@ -20,14 +20,25 @@ const DESKTOP_OUTPUT_SPACING = 36;
 
 const MOBILE_PHASE_SPACING = 500;
 const MOBILE_SIBLING_SPACING = 280;
-const MOBILE_PADDING_X = 55;
+const MOBILE_EDGE_PADDING = 24;
+const MOBILE_TOP_OFFSET = 70;
+const MOBILE_BAND_PAD_TOP = 100;
+const MOBILE_BAND_PAD_BOTTOM = 120;
 
 const CARD_CENTER_Y_OFFSET = 50;
+
+export interface ScrollablePhaseBand {
+  phase: number;
+  top: number;
+  bottom: number;
+  maxScroll: number;
+}
 
 export interface RackLayoutResult {
   layoutedNodes: LayoutedModuleNode[];
   rackWidth: number;
   rackHeight: number;
+  scrollablePhases: ScrollablePhaseBand[];
 }
 
 /**
@@ -102,14 +113,16 @@ export function computeNodePorts(
  * @param containerHeight - Available rack container height in pixels.
  * @param axis - Rack layout axis (`'x'` or `'y'`).
  * @param measurements - Optional map of measured module card dimensions.
- * @returns Computed node positions, ports, and total rack bounds.
+ * @param phaseScrollX - Optional horizontal scroll offsets per phase for vertical layouts.
+ * @returns Computed node positions, ports, total rack bounds, and scrollable mobile phase bands.
  */
 export function computeRackLayout(
   nodes: ModuleNode[],
   containerWidth: number,
   containerHeight: number,
   axis: RackAxis,
-  measurements?: Record<string, NodeMeasurements>
+  measurements?: Record<string, NodeMeasurements>,
+  phaseScrollX?: Record<number, number>
 ): RackLayoutResult {
   const nodesByPhase = new Map<number, ModuleNode[]>();
   for (const node of nodes) {
@@ -123,17 +136,46 @@ export function computeRackLayout(
   const height = containerHeight > 0 ? containerHeight : 500;
   const centerY = height / 2 - CARD_CENTER_Y_OFFSET;
 
-  let mobileRackWidth = containerWidth;
+  const scrollablePhases: ScrollablePhaseBand[] = [];
+  const mobilePhaseRows = new Map<number, { rowStartX: number; rowY: number }>();
+
   if (axis === 'y') {
-    let maxRowWidth = 0;
-    for (const siblings of nodesByPhase.values()) {
-      const rowWidth = (siblings.length - 1) * MOBILE_SIBLING_SPACING + MOBILE_CARD_WIDTH;
-      if (rowWidth > maxRowWidth) {
-        maxRowWidth = rowWidth;
+    const viewportWidth =
+      containerWidth > 0 ? containerWidth : MOBILE_CARD_WIDTH + MOBILE_EDGE_PADDING * 2;
+
+    for (let phaseIndex = 0; phaseIndex < numPhases; phaseIndex++) {
+      const phase = sortedPhases[phaseIndex];
+      const siblings = nodesByPhase.get(phase) ?? [];
+      const count = siblings.length;
+      const rowWidth = (count - 1) * MOBILE_SIBLING_SPACING + MOBILE_CARD_WIDTH;
+      // Bottom-up: Phase 1 at bottom, higher phases stacked above
+      const rowY = MOBILE_TOP_OFFSET + (numPhases - 1 - phaseIndex) * MOBILE_PHASE_SPACING;
+      const canScroll = count > 1 && rowWidth + MOBILE_EDGE_PADDING * 2 > viewportWidth;
+
+      let rowStartX: number;
+      if (canScroll) {
+        const edgePad = Math.max(MOBILE_EDGE_PADDING, (viewportWidth - MOBILE_CARD_WIDTH) / 2);
+        const maxScroll = Math.max(0, rowWidth + edgePad * 2 - viewportWidth);
+        const scroll = Math.max(0, Math.min(maxScroll, phaseScrollX?.[phase] ?? 0));
+        rowStartX = edgePad - scroll;
+
+        const maxPlatformBottom = Math.max(
+          ...siblings.map((n) => measurements?.[n.id]?.platformBottom ?? CARD_CENTER_Y_OFFSET * 2)
+        );
+        scrollablePhases.push({
+          phase,
+          top: rowY - MOBILE_BAND_PAD_TOP,
+          bottom: Math.min(
+            rowY + MOBILE_PHASE_SPACING - 120,
+            rowY + maxPlatformBottom + JACK_LENGTH + MOBILE_BAND_PAD_BOTTOM
+          ),
+          maxScroll
+        });
+      } else {
+        rowStartX = (viewportWidth - rowWidth) / 2;
       }
-    }
-    if (maxRowWidth > 0) {
-      mobileRackWidth = Math.max(containerWidth, maxRowWidth + MOBILE_PADDING_X * 2);
+
+      mobilePhaseRows.set(phase, { rowStartX, rowY });
     }
   }
 
@@ -147,13 +189,10 @@ export function computeRackLayout(
       const count = siblings.length;
 
       if (axis === 'y') {
-        // Bottom-up: Phase 1 at bottom, higher phases stacked above
-        const invertedPhaseIndex = numPhases - 1 - phaseIndex;
-        const rowWidth = (count - 1) * MOBILE_SIBLING_SPACING + MOBILE_CARD_WIDTH;
-        const rowStartX = (mobileRackWidth - rowWidth) / 2;
+        const row = mobilePhaseRows.get(node.phase)!;
         position = {
-          x: rowStartX + nodeIndex * MOBILE_SIBLING_SPACING,
-          y: 70 + invertedPhaseIndex * MOBILE_PHASE_SPACING
+          x: row.rowStartX + nodeIndex * MOBILE_SIBLING_SPACING,
+          y: row.rowY
         };
       } else {
         position = {
@@ -174,20 +213,13 @@ export function computeRackLayout(
   let rackHeight: number;
 
   if (axis === 'y') {
-    let maxRight = 0;
     let maxY = 0;
     for (const node of layoutedNodes) {
-      const cardWidth = measurements?.[node.id]?.width ?? MOBILE_CARD_WIDTH;
-      const right = node.position.x + cardWidth;
-      if (right > maxRight) {
-        maxRight = right;
-      }
       if (node.position.y > maxY) {
         maxY = node.position.y;
       }
     }
-    rackWidth =
-      maxRight > 0 ? Math.max(mobileRackWidth, maxRight + MOBILE_PADDING_X) : mobileRackWidth;
+    rackWidth = containerWidth;
     rackHeight = Math.max(containerHeight, maxY + MOBILE_PHASE_SPACING);
   } else {
     let maxX = 0;
@@ -200,5 +232,5 @@ export function computeRackLayout(
     rackHeight = Math.max(containerHeight, 500);
   }
 
-  return { layoutedNodes, rackWidth, rackHeight };
+  return { layoutedNodes, rackWidth, rackHeight, scrollablePhases };
 }

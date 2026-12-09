@@ -305,6 +305,7 @@
     {#if unlocked}
       <a
         href={node.href}
+        draggable="false"
         class="font-bold hover:underline tracking-tight"
         class:text-xl={isVertical}
         class:pl-8={isVertical}

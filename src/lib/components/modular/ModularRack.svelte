@@ -74,18 +74,24 @@
     bind:clientWidth={controller.viewport.containerWidth}
     bind:clientHeight={controller.viewport.containerHeight}
     data-pan-target
-    class="modular-rack relative w-full h-full overflow-x-auto select-none"
+    class="modular-rack relative w-full h-full select-none"
     class:invisible={!hasLoaded}
+    class:overflow-x-auto={controller.viewport.axis === 'x'}
+    class:overflow-x-hidden={controller.viewport.axis === 'y'}
     class:overflow-y-hidden={controller.viewport.axis === 'x'}
     class:overflow-y-auto={controller.viewport.axis === 'y'}
-    class:cursor-grab={!controller.activeDrag && !controller.viewport.isPanning}
-    class:cursor-grabbing={controller.viewport.isPanning}
+    class:cursor-grab={!controller.activeDrag && !controller.viewport.isPanning && !controller.viewport.isPhaseScrolling}
+    class:cursor-grabbing={controller.viewport.isPanning || controller.viewport.isPhaseScrolling}
+    class:touch-pan-y={controller.viewport.axis === 'y'}
     onwheel={(e) => controller.viewport.handleWheel(e)}
     onpointerdown={(e) => controller.handleContainerPointerDown(e)}
     onpointermove={(e) => controller.handlePointerMove(e)}
     onpointerup={(e) => controller.handlePointerUp(e)}
     onpointercancel={(e) => controller.handlePointerCancel(e)}
-    onlostpointercapture={(e) => controller.handlePointerCancel(e)}
+    onlostpointercapture={(e) => {
+      if (e.target === e.currentTarget) controller.handlePointerCancel(e);
+    }}
+    onclickcapture={(e) => controller.viewport.handleClickCapture(e)}
     role="region"
     aria-label="Modular Synthesizer Learning Rack"
   >

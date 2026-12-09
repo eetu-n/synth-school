@@ -247,7 +247,7 @@ export class RackController {
   // --- Drag & pointer event handlers ---
 
   startNewDrag(sourceId: string, outputIndex: number, event: PointerEvent) {
-    if (event.button !== 0 || this.viewport.isPanning) return;
+    if (event.button !== 0 || this.viewport.isPanning || this.viewport.isPhaseScrolling) return;
     this.finishSnapNow();
     if (this.activeDrag || !this.isOutputAvailable(sourceId, outputIndex)) return;
 
@@ -266,7 +266,7 @@ export class RackController {
   }
 
   startReconnect(targetId: string, event: PointerEvent) {
-    if (event.button !== 0 || this.viewport.isPanning) return;
+    if (event.button !== 0 || this.viewport.isPanning || this.viewport.isPhaseScrolling) return;
     this.finishSnapNow();
     if (this.activeDrag) return;
     const patch = this.config.getPatches()[targetId];
@@ -297,21 +297,22 @@ export class RackController {
 
   handleContainerPointerDown(event: PointerEvent) {
     if (this.activeDrag || this.snapOrigin) return;
-    this.viewport.startPan(event);
+    this.viewport.handlePointerDown(event);
   }
 
   handlePointerMove(event: PointerEvent) {
-    if (this.snapOrigin || !this.viewport.hasCapturedPointer(event.pointerId)) return;
-
+    if (this.snapOrigin) return;
     if (this.activeDrag) {
+      if (!this.viewport.hasCapturedPointer(event.pointerId)) return;
       const world = this.viewport.clientToWorld(event);
       if (world) this.updateDragSnap(world);
-    } else if (this.viewport.isPanning) {
-      this.viewport.updatePan(event);
+      return;
     }
+    this.viewport.handlePointerMove(event);
   }
 
   handlePointerUp(event: PointerEvent) {
+    if (this.viewport.finishPhaseGesture(event.pointerId, true)) return;
     if (!this.viewport.hasCapturedPointer(event.pointerId)) return;
     this.viewport.releasePointer();
 
@@ -342,6 +343,8 @@ export class RackController {
   }
 
   handlePointerCancel(event: PointerEvent) {
+    if (event.type === 'lostpointercapture' && event.target !== this.viewport.containerEl) return;
+    if (this.viewport.finishPhaseGesture(event.pointerId, false)) return;
     if (!this.viewport.hasCapturedPointer(event.pointerId)) return;
     this.viewport.releasePointer();
 
@@ -358,6 +361,7 @@ export class RackController {
   private beginPointerDrag(event: PointerEvent): Vec2 | null {
     event.stopPropagation();
     event.preventDefault();
+    this.viewport.cancelPhaseScroll();
 
     const world = this.viewport.clientToWorld(event);
     if (!world) return null;
