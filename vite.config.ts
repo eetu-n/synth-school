@@ -4,6 +4,7 @@ import wasm from 'vite-plugin-wasm';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import tailwindcss from '@tailwindcss/vite';
 import { faustPlugin } from './vite-plugin-faust';
+import { curriculumPlugin } from './vite-plugin-curriculum';
 
 export default defineConfig({
     server: {
@@ -13,6 +14,7 @@ export default defineConfig({
         minify: false
     },
     plugins: [
+        curriculumPlugin(),
         faustPlugin(),
         tailwindcss(), 
         sveltekit(), 

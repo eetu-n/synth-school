@@ -7,11 +7,12 @@
   import type { ModuleNode, PatchMap } from '$lib/modular/types';
   import { dirToAngleDeg } from '$lib/modular/cableGeometry';
   import { RackController } from '$lib/modular/rackController.svelte';
+  import { studentProgress } from '$lib/curriculum/progress.svelte';
   import { getDevMode } from '$lib/utils/devMode.svelte';
 
   let {
     nodes = [],
-    patches = $bindable({}),
+    patches = $bindable<PatchMap | undefined>(undefined),
     unlockAll
   }: {
     nodes: ModuleNode[];
@@ -20,13 +21,19 @@
   } = $props();
 
   const devMode = getDevMode();
+  const activePatches = $derived(patches ?? studentProgress.patches);
 
   const controller = new RackController({
     getNodes: () => nodes,
-    getPatches: () => patches,
+    getPatches: () => activePatches,
     getUnlockAll: () => unlockAll ?? devMode.unlocked,
+    getCompletedNodeIds: () => studentProgress.completedModuleIds,
     onPatchesChange: (nextPatches) => {
-      patches = nextPatches;
+      if (patches !== undefined) {
+        patches = nextPatches;
+      } else {
+        studentProgress.setPatches(nextPatches);
+      }
     }
   });
   onDestroy(() => controller.destroy());
@@ -103,7 +110,7 @@
 
     <!-- Cables & Plugs SVG Layer (z-20, in front of nodes and jacks) -->
     <svg class="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-20">
-      {#each Object.entries(patches) as [targetId, patch] (targetId)}
+      {#each Object.entries(activePatches) as [targetId, patch] (targetId)}
         {@const drag = controller.displayedDrag}
         {@const isReconnecting = drag?.type === 'reconnect' && drag.originalTargetId === targetId}
         {@const sourceNode = controller.getNode(patch.sourceId)}

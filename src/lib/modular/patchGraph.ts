@@ -76,7 +76,8 @@ export function computeConnectableNodes(
   nodes: ModuleNode[],
   activePatches: PatchMap,
   unlockedNodeIds: Set<string>,
-  dragSourceId: string | null
+  dragSourceId: string | null,
+  eligibleSourceIds: ReadonlySet<string> = unlockedNodeIds
 ): Set<string> {
   if (dragSourceId) {
     return new Set(
@@ -93,7 +94,7 @@ export function computeConnectableNodes(
           !unlockedNodeIds.has(n.id) &&
           nodes.some(
             (src) =>
-              unlockedNodeIds.has(src.id) &&
+              eligibleSourceIds.has(src.id) &&
               canConnect(nodes, activePatches, src.id, n.id)
           )
       )

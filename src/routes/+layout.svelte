@@ -7,6 +7,7 @@
     import MasterMixer from "$lib/components/audio/MasterMixer.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
     import DevUnlockToggle from "$lib/components/ui/layout/DevUnlockToggle.svelte";
+    import { studentProgress } from "$lib/curriculum/progress.svelte";
     import { createDevModeContext } from "$lib/utils/devMode.svelte";
     import { themeState } from "$lib/utils/theme.svelte";
 
@@ -25,6 +26,14 @@
 
     $effect(() => {
         themeState.init();
+    });
+
+    $effect(() => {
+        studentProgress.init();
+    });
+
+    $effect(() => {
+        studentProgress.markLessonVisited($page.url.pathname);
     });
 </script>
 

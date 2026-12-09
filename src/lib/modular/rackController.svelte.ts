@@ -54,6 +54,7 @@ export interface RackControllerConfig {
   getNodes: () => ModuleNode[];
   getPatches: () => PatchMap;
   getUnlockAll?: () => boolean;
+  getCompletedNodeIds?: () => ReadonlySet<string>;
   onPatchesChange: (patches: PatchMap) => void;
 }
 
@@ -170,13 +171,22 @@ export class RackController {
     return computeUnlockedNodes(nodes, this.effectivePatches);
   });
 
+  private eligibleOutputSourceIds: Set<string> = $derived.by(() => {
+    if (this.config.getUnlockAll?.() || !this.config.getCompletedNodeIds) {
+      return this.unlockedNodeIds;
+    }
+    const completed = this.config.getCompletedNodeIds();
+    return new Set(Array.from(this.unlockedNodeIds).filter((id) => completed.has(id)));
+  });
+
   /** While dragging, highlights all valid inputs for the active source; while idle, highlights locked inputs reachable from any unlocked module. */
   connectableNodeIds: Set<string> = $derived.by(() =>
     computeConnectableNodes(
       this.config.getNodes(),
       this.activePatches,
       this.unlockedNodeIds,
-      this.activeDrag?.sourceId ?? null
+      this.activeDrag?.sourceId ?? null,
+      this.eligibleOutputSourceIds
     )
   );
 
@@ -206,7 +216,7 @@ export class RackController {
   }
 
   isOutputAvailable(sourceId: string, outputIndex: number): boolean {
-    if (!this.unlockedNodeIds.has(sourceId)) return false;
+    if (!this.eligibleOutputSourceIds.has(sourceId)) return false;
     const node = this.nodeMap.get(sourceId);
     if (!node || outputIndex < 0 || outputIndex >= node.ports.outputs.length) return false;
     if (this.activeDrag?.sourceId === sourceId && this.activeDrag.outputIndex === outputIndex) {

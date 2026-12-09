@@ -8,7 +8,8 @@
     import AudioOverlay from "$lib/components/ui/layout/AudioOverlay.svelte";
     import LessonNavigation from "$lib/components/ui/layout/LessonNavigation.svelte";
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
-    import { resolveLessonNavigation } from "$lib/curriculum/lessonNavigation";
+    import { normalizeLessonPath, resolveLessonNavigation } from "$lib/curriculum/lessonNavigation";
+    import { studentProgress } from "$lib/curriculum/progress.svelte";
     import { getDevMode } from "$lib/utils/devMode.svelte";
     import type {
         QuizAudioContext,
@@ -78,11 +79,19 @@
     const wrapRight = $derived(resolvedOverlay === "right");
 
     const devMode = getDevMode();
-    const canAdvance = $derived(passed || devMode.unlocked);
+    const quizPath = $derived(normalizeLessonPath($page.url.pathname));
+    const previouslyCompleted = $derived(studentProgress.isQuizCompleted(quizPath));
+    const canAdvance = $derived(passed || previouslyCompleted || devMode.unlocked);
     const nav = $derived(resolveLessonNavigation($page.url.pathname, prev, canAdvance ? next : null));
     const nextClass = $derived(
         passed ? "animate-bounce-horizontal text-primary hover:bg-primary/10" : ""
     );
+
+    $effect(() => {
+        if (passed) {
+            studentProgress.markQuizCompleted(quizPath);
+        }
+    });
 </script>
 
 {#snippet leftSideSnippet()}
