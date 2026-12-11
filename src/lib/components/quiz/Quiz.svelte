@@ -8,6 +8,8 @@
     import AudioOverlay from "$lib/components/ui/layout/AudioOverlay.svelte";
     import LessonNavigation from "$lib/components/ui/layout/LessonNavigation.svelte";
     import VSplitDiv from "$lib/components/ui/layout/VSplitDiv.svelte";
+    import QuizCorrectOverlay from "$lib/components/quiz/QuizCorrectOverlay.svelte";
+    import QuizHeadingIndicator from "$lib/components/quiz/QuizHeadingIndicator.svelte";
     import { normalizeLessonPath, resolveLessonNavigation } from "$lib/curriculum/lessonNavigation";
     import { studentProgress } from "$lib/curriculum/progress.svelte";
     import { getDevMode } from "$lib/utils/devMode.svelte";
@@ -29,6 +31,8 @@
         leftTabTitle?: string;
         rightTabTitle?: string;
         passed?: boolean;
+        correctSeq?: number;
+        advanceSeq?: number;
         prev?: string | null;
         next?: string | null;
         leftExtra?: Snippet<[QuizAudioContext]>;
@@ -47,6 +51,8 @@
         leftTabTitle = "Question",
         rightTabTitle = "Answer",
         passed = false,
+        correctSeq = 0,
+        advanceSeq = 0,
         prev,
         next,
         leftExtra,
@@ -97,9 +103,7 @@
 {#snippet leftSideSnippet()}
     <div class="flex flex-col gap-6 flex-1 min-h-0">
         {#if leftHeading}
-            <div class="text-xs font-bold text-primary uppercase tracking-[0.2em] opacity-80 flex-shrink-0">
-                {leftHeading}
-            </div>
+            <QuizHeadingIndicator heading={leftHeading} {advanceSeq} {correctSeq} {passed} />
         {/if}
 
         <div class="text-xl xl:text-2xl font-semibold text-text-primary leading-tight">
@@ -170,9 +174,7 @@
     <div class="flex-1 min-h-0 flex flex-col max-w-4xl w-full mx-auto px-5 sm:px-16 py-4 gap-4">
         <div class="flex flex-col gap-2 flex-shrink-0">
             {#if leftHeading}
-                <div class="text-xs font-bold text-primary uppercase tracking-[0.2em] opacity-80 flex-shrink-0">
-                    {leftHeading}
-                </div>
+                <QuizHeadingIndicator heading={leftHeading} {advanceSeq} {correctSeq} {passed} />
             {/if}
 
             <div class="text-xl xl:text-2xl font-semibold text-text-primary leading-tight">
@@ -242,3 +244,5 @@
         {/if}
     </div>
 {/if}
+
+<QuizCorrectOverlay seq={correctSeq} completed={passed} />

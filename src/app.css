@@ -13,6 +13,7 @@
     --color-primary: #2dd4bf;
     --color-primary-variant: #14b8a6;
     --color-accent: #a78bfa;
+    --color-success: #4ade80;
     --color-surface: #1e293b;
     --color-border: #334155;
     --color-grid: #475569;
@@ -106,6 +107,7 @@
   --color-primary-variant: #1a9b93;
   --color-secondary: #e87953;
   --color-accent: #8b5cf6;
+  --color-success: #22c55e;
   --color-surface: #ffffff;
   --color-border: #e2e8f0;
   --color-grid: #cbd5e1;

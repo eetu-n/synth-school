@@ -11,4 +11,5 @@ UI components in `src/lib/components/quiz/`:
 - `MultipleChoice.svelte`: Composes `Quiz.svelte` for static or generated multi-round (`options` or `generateRound`, `questionCount`, `requireStreak`, `allowMoreQuestions`) comparisons.
 - `AudioCompareQuiz.svelte`: Composes `MultipleChoice.svelte` with mutually exclusive option auditioning (`GateButton` / `Toggle`) and a single shared audio chain.
 - `ParameterMatchQuiz.svelte`: Composes `Quiz.svelte` for tolerance-based parameter matching.
+- `QuizCorrectOverlay.svelte`, `QuizHeadingIndicator.svelte`, `QuizRoundSlide.svelte`, `CorrectBadgePop.svelte`: Dedicated feedback effect components providing center-screen confetti bursts, heading advance highlight, option slide-in transitions, and animated check badges on correct answers.
 - `FilterCompareQuiz.svelte`, `SignalCompareQuiz.svelte`, `SynthMatchQuiz.svelte`: Lesson presets over `AudioCompareQuiz.svelte`, `MultipleChoice.svelte`, and `ParameterMatchQuiz.svelte` (`FilterCompareQuiz` supports declarative `random` comparison specs).

@@ -1,6 +1,8 @@
 <script lang="ts" generics="T = unknown">
     import { untrack } from "svelte";
+    import CorrectBadgePop from "$lib/components/quiz/CorrectBadgePop.svelte";
     import Quiz from "$lib/components/quiz/Quiz.svelte";
+    import QuizRoundSlide from "$lib/components/quiz/QuizRoundSlide.svelte";
     import { optionLabel, shuffleItems } from "$lib/quiz/matching";
     import type {
         GeneratedRound,
@@ -74,6 +76,8 @@
     let selectedId = $state<string | number | null>(null);
     let isSubmitted = $state(false);
     let isCorrectAnswer = $state(false);
+    let correctSeq = $state(0);
+    let advanceSeq = $state(0);
 
     const staticQuizKey = $derived(
         staticRounds.map((r) => r.options.map((o) => o.id).join("\0")).join("\n")
@@ -85,6 +89,8 @@
         currentRound = 0;
         streak = 0;
         allCompleted = false;
+        correctSeq = 0;
+        advanceSeq = 0;
     });
 
     $effect(() => {
@@ -107,6 +113,8 @@
             generation += 1;
             currentRound = 0;
             allCompleted = false;
+            correctSeq = 0;
+            advanceSeq = 0;
         });
     });
 
@@ -156,23 +164,41 @@
 
     function submit() {
         if (selectedId === null || isSubmitted) return;
-        isSubmitted = true;
         const selectedOption = currentOptions.find((o) => o.id === selectedId);
         if (selectedOption?.isCorrect) {
-            isCorrectAnswer = true;
+            correctSeq += 1;
             if (isStreakMode) {
                 streak += 1;
-                if (streak >= targetCount && !allCompleted) {
+                if (streak < targetCount) {
+                    advanceSeq += 1;
+                    selectedId = null;
+                    isSubmitted = false;
+                    isCorrectAnswer = false;
+                    appendGeneratedRound();
+                    return;
+                }
+                isSubmitted = true;
+                isCorrectAnswer = true;
+                if (!allCompleted) {
                     allCompleted = true;
                     onCorrect?.();
                 }
-            } else if (!hasMoreRounds) {
+            } else if (hasMoreRounds) {
+                advanceSeq += 1;
+                selectedId = null;
+                isSubmitted = false;
+                isCorrectAnswer = false;
+                currentRound += 1;
+            } else {
+                isSubmitted = true;
+                isCorrectAnswer = true;
                 if (!allCompleted) {
                     allCompleted = true;
                     onCorrect?.();
                 }
             }
         } else if (selectedOption) {
+            isSubmitted = true;
             isCorrectAnswer = false;
             if (isStreakMode) {
                 streak = 0;
@@ -208,18 +234,16 @@
     }
 </script>
 
-{#snippet statusIndicator(isSelected: boolean, isCorrect: boolean, isWrong: boolean)}
+{#snippet statusIndicator(isSelected: boolean, isCorrect: boolean, isWrong: boolean, celebrate: boolean)}
     <div
-        class="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors flex-shrink-0
+        class="relative w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors flex-shrink-0
             {isSelected || isCorrect || isWrong ? 'border-transparent' : 'border-border'}
             {isSelected && !isSubmitted ? 'bg-primary' : ''}
             {isCorrect ? 'bg-green-500' : ''}
             {isWrong ? 'bg-red-500' : ''}"
     >
         {#if isCorrect}
-            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M5 13l4 4L19 7" />
-            </svg>
+            <CorrectBadgePop active={celebrate} seq={correctSeq} />
         {:else}
             <div class="w-2 h-2 rounded-full bg-white {isSelected ? 'opacity-100' : 'opacity-0'}"></div>
         {/if}
@@ -229,7 +253,7 @@
 {#snippet renderBody(ctx: QuizAudioContext)}
     {@const cardOutputNode = audioMode === "silent" ? ctx.silentOutputNode : ctx.outputNode}
     {@const isCompact = compactOptions && Boolean(optionView) && interactiveOptions}
-    <div class="flex-1 min-h-0 overflow-y-auto flex flex-col pr-2">
+    <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col pr-2">
         <div class="w-full my-auto flex flex-col gap-4">
             {#if children}
                 {@render children({
@@ -239,62 +263,60 @@
                 })}
             {/if}
 
-            <div
-                class="grid w-full mx-auto {isCompact
-                    ? `gap-3 ${
-                          displayOptions.length <= 2
-                              ? 'grid-cols-2 max-w-lg'
-                              : displayOptions.length === 3
-                                ? 'grid-cols-1 sm:grid-cols-3 max-w-2xl'
-                                : 'grid-cols-2 max-w-xl'
-                      }`
-                    : `grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 ${
-                          displayOptions.length <= 2 ? 'max-w-xl' : ''
-                      }`}"
-            >
-                <!-- Key by generation + currentRound so child audio components inside optionView unmount cleanly between rounds -->
-                {#each displayOptions as option, index (`${generation}:${currentRound}:${option.id}`)}
-                    {@const label = option.label ?? optionLabel(index)}
-                    {@const isSelected = selectedId === option.id}
-                    {@const isCorrect = isSubmitted && Boolean(option.isCorrect)}
-                    {@const isWrong = isSubmitted && isSelected && !option.isCorrect}
+            <QuizRoundSlide {roundKey} animate={advanceSeq > 0}>
+                <div
+                    class={isCompact
+                        ? `flex flex-wrap justify-center gap-3 mx-auto ${
+                              displayOptions.length === 4 ? 'max-w-lg' : ''
+                          }`
+                        : `grid w-full mx-auto grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 ${
+                              displayOptions.length <= 2 ? 'max-w-xl' : ''
+                          }`}
+                >
+                    <!-- Key by generation + currentRound so child audio components inside optionView unmount cleanly between rounds -->
+                    {#each displayOptions as option, index (`${generation}:${currentRound}:${option.id}`)}
+                        {@const label = option.label ?? optionLabel(index)}
+                        {@const isSelected = selectedId === option.id}
+                        {@const isCorrect = isSubmitted && Boolean(option.isCorrect)}
+                        {@const isWrong = isSubmitted && isSelected && !option.isCorrect}
+                        {@const celebrate = isCorrect && isCorrectAnswer}
 
-                    {#if optionView && interactiveOptions}
-                        {#if compactOptions}
-                            <div
-                                class="relative flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border-2 transition-all w-full
-                                    {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
-                                    {isCorrect ? 'border-green-500 bg-green-500/10' : ''}
-                                    {isWrong ? 'border-red-500 bg-red-500/10' : ''}"
-                            >
-                                <div class="flex items-center flex-shrink-0">
-                                    {@render optionView({
-                                        option,
-                                        label,
-                                        index,
-                                        roundIndex: currentRound,
-                                        outputNode: cardOutputNode,
-                                        isSelected,
-                                        isSubmitted,
-                                        isCorrect
-                                    })}
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onclick={() => selectOption(option.id)}
-                                    disabled={isSubmitted}
-                                    aria-pressed={isSelected}
-                                    aria-label="Select {label}"
-                                    class="flex items-center justify-end gap-2.5 flex-1 self-stretch py-1 pl-2 text-right
-                                        {isSubmitted ? 'cursor-default' : 'cursor-pointer hover:opacity-90'}"
+                        {#if optionView && interactiveOptions}
+                            {#if compactOptions}
+                                <div
+                                    class="relative flex items-center justify-between gap-3 px-3 py-2 rounded-xl border-2 transition-all
+                                        {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
+                                        {isCorrect ? 'border-green-500 bg-green-500/10' : ''}
+                                        {isWrong ? 'border-red-500 bg-red-500/10' : ''}"
                                 >
-                                    <span class="text-xs font-bold uppercase tracking-widest text-text-secondary">
-                                        {label}
-                                    </span>
-                                    {@render statusIndicator(isSelected, isCorrect, isWrong)}
-                                </button>
-                            </div>
+                                    <div class="flex items-center flex-shrink-0">
+                                        {@render optionView({
+                                            option,
+                                            label,
+                                            index,
+                                            roundIndex: currentRound,
+                                            outputNode: cardOutputNode,
+                                            isSelected,
+                                            isSubmitted,
+                                            isCorrect
+                                        })}
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onclick={() => selectOption(option.id)}
+                                        disabled={isSubmitted}
+                                        aria-pressed={isSelected}
+                                        aria-label="Select {label}"
+                                        class="flex items-center justify-end gap-2.5 self-stretch py-1 pl-2 text-right
+                                            {isSubmitted ? 'cursor-default' : 'cursor-pointer hover:opacity-90'}"
+                                    >
+                                        <span class="text-xs font-bold uppercase tracking-widest text-text-secondary">
+                                            {label}
+                                        </span>
+                                        {@render statusIndicator(isSelected, isCorrect, isWrong, celebrate)}
+                                    </button>
+                                </div>
                         {:else}
                             <div
                                 class="relative flex flex-col p-5 rounded-2xl border-2 transition-all min-h-[160px] w-full
@@ -314,7 +336,7 @@
                                     <span class="text-xs font-bold uppercase tracking-widest text-text-secondary">
                                         {label}
                                     </span>
-                                    {@render statusIndicator(isSelected, isCorrect, isWrong)}
+                                    {@render statusIndicator(isSelected, isCorrect, isWrong, celebrate)}
                                 </button>
 
                                 <div class="flex-1 flex flex-col items-center justify-center w-full">
@@ -343,7 +365,7 @@
                                 {isWrong ? 'border-red-500 bg-red-500/10 text-red-700 dark:text-red-400' : ''}"
                         >
                             <div class="absolute top-4 right-4">
-                                {@render statusIndicator(isSelected, isCorrect, isWrong)}
+                                {@render statusIndicator(isSelected, isCorrect, isWrong, celebrate)}
                             </div>
 
                             <div class="text-lg font-medium leading-relaxed w-full">
@@ -369,7 +391,8 @@
                         </button>
                     {/if}
                 {/each}
-            </div>
+                </div>
+            </QuizRoundSlide>
 
             {#if extra}
                 <div class="w-full">
@@ -441,6 +464,8 @@
     {audioMode}
     {audioOverlay}
     passed={allCompleted}
+    {correctSeq}
+    {advanceSeq}
     {prev}
     {next}
     body={renderBody}
