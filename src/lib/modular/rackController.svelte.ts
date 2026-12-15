@@ -1,5 +1,5 @@
 import { Tween } from 'svelte/motion';
-import type { ModuleNode, PatchMap, Port, Vec2 } from './types';
+import type { ModuleNode, PatchMap, PlugPose, Port, Vec2 } from './types';
 import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 import {
   canConnect,
@@ -9,6 +9,7 @@ import {
   isOutputPatched
 } from './patchGraph';
 import { evaluatePortSnap, type SnapResult } from './plugInsertion';
+import { computeCableVisuals, estimateCurveLength, type CableCurve } from './cableGeometry';
 import { InsertionFeedback } from './insertionFeedback.svelte';
 import { RackViewport } from './rackViewport.svelte';
 
@@ -16,6 +17,9 @@ const RECONNECT_UNLOCK_SCRUB = 0.5;
 const SNAP_COMMIT_THRESHOLD = 0.98;
 const SNAP_MIN_DURATION_MS = 300;
 const SNAP_MAX_DURATION_MS = 850;
+const RETRACT_MIN_DURATION_MS = 95;
+const RETRACT_MAX_DURATION_MS = 175;
+const RETRACT_LENGTH_REF_PX = 700;
 
 function snapInEasing(t: number): number {
   return 0.45 * t + 0.15 * t * t + 0.4 * t * t * t;
@@ -45,6 +49,16 @@ interface SnapOrigin {
   targetId: string;
 }
 
+/** Snapshot and tween state for a released cable snaking back into its output slot. */
+export interface RetractingCable {
+  id: number;
+  sourceId: string;
+  outputIndex: number;
+  startCurve: CableCurve;
+  startPose: PlugPose;
+  tween: Tween<number>;
+}
+
 export interface RackControllerConfig {
   getNodes: () => ModuleNode[];
   getPatches: () => PatchMap;
@@ -64,11 +78,13 @@ export class RackController {
   // --- Drag & snap-in animation ---
 
   activeDrag = $state<DragState | null>(null);
+  retractingCables = $state<RetractingCable[]>([]);
 
   private snapOrigin = $state<SnapOrigin | null>(null);
   private snapTween = new Tween(0);
   /** Monotonic token invalidates stale tween callbacks if cancelled or interrupted. */
   private snapToken = 0;
+  private retractIdSeq = 0;
   private rearBlockedTargets = new Set<string>();
   private lastWorldPos: Vec2 | null = null;
 
@@ -168,6 +184,7 @@ export class RackController {
 
   destroy() {
     this.cancelSnap();
+    this.cancelAllRetracts();
     this.viewport.destroy();
     this.feedback.destroy();
   }
@@ -189,6 +206,7 @@ export class RackController {
     if (this.activeDrag?.sourceId === sourceId && this.activeDrag.outputIndex === outputIndex) {
       return false;
     }
+    if (this.isOutputRetracting(sourceId, outputIndex)) return false;
     return !isOutputPatched(this.activePatches, sourceId, outputIndex);
   }
 
@@ -217,6 +235,7 @@ export class RackController {
     }
     if (isOutputPatched(this.activePatches, sourceId, outputIndex)) return false;
 
+    this.cancelRetractForOutput(sourceId, outputIndex);
     this.config.onPatchesChange({
       ...this.activePatches,
       [targetId]: { sourceId, outputIndex }
@@ -335,9 +354,11 @@ export class RackController {
         this.startSnapTween(drag, targetId, targetNode.ports.input.pos);
       }
     } else if (drag.type === 'reconnect' && drag.originalTargetId) {
+      this.startRetract(drag);
       this.disconnect(drag.originalTargetId);
       this.clearDragState();
     } else {
+      this.startRetract(drag);
       this.clearDragState();
     }
   }
@@ -353,6 +374,9 @@ export class RackController {
     }
 
     if (!this.activeDrag || this.snapOrigin) return;
+    if (this.activeDrag.type === 'new') {
+      this.startRetract(this.activeDrag);
+    }
     this.clearDragState();
   }
 
@@ -469,5 +493,68 @@ export class RackController {
     this.cancelSnap();
     this.connect(origin.sourceId, origin.outputIndex, origin.targetId);
     this.clearDragState();
+  }
+
+  private isOutputRetracting(sourceId: string, outputIndex: number): boolean {
+    return this.retractingCables.some(
+      (r) => r.sourceId === sourceId && r.outputIndex === outputIndex
+    );
+  }
+
+  private startRetract(drag: DragState) {
+    if (prefersReducedMotion()) return;
+    const sourcePort = this.viewport.getNode(drag.sourceId)?.ports.outputs[drag.outputIndex];
+    if (!sourcePort) return;
+
+    const targetDir = this.getDragTargetDir(drag, sourcePort);
+    const initial = computeCableVisuals(sourcePort, drag.to, targetDir, {
+      scrub: drag.scrub
+    });
+    if (!initial.path) return;
+
+    const curveLen = estimateCurveLength(initial.curve);
+    const tLen = Math.min(1, curveLen / RETRACT_LENGTH_REF_PX);
+    const duration = Math.round(
+      RETRACT_MIN_DURATION_MS + tLen * (RETRACT_MAX_DURATION_MS - RETRACT_MIN_DURATION_MS)
+    );
+
+    const id = ++this.retractIdSeq;
+    const tween = new Tween(0);
+    const entry: RetractingCable = {
+      id,
+      sourceId: drag.sourceId,
+      outputIndex: drag.outputIndex,
+      startCurve: initial.curve,
+      startPose: initial.plugPose,
+      tween
+    };
+
+    this.cancelRetractForOutput(drag.sourceId, drag.outputIndex);
+    this.retractingCables = [...this.retractingCables, entry];
+
+    tween.set(1, { duration }).then(() => {
+      this.retractingCables = this.retractingCables.filter((r) => r.id !== id);
+    });
+  }
+
+  private cancelRetractForOutput(sourceId: string, outputIndex: number) {
+    const remaining: RetractingCable[] = [];
+    for (const r of this.retractingCables) {
+      if (r.sourceId === sourceId && r.outputIndex === outputIndex) {
+        r.tween.set(1, { duration: 0 });
+      } else {
+        remaining.push(r);
+      }
+    }
+    if (remaining.length !== this.retractingCables.length) {
+      this.retractingCables = remaining;
+    }
+  }
+
+  private cancelAllRetracts() {
+    for (const r of this.retractingCables) {
+      r.tween.set(1, { duration: 0 });
+    }
+    this.retractingCables = [];
   }
 }

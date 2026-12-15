@@ -26,6 +26,28 @@ export interface CableVisualOptions {
   dynamicOffset?: Vec2;
 }
 
+export interface RetractCableVisuals extends CableVisuals {
+  cableOpacity: number;
+}
+
+function lerpVec(a: Vec2, b: Vec2, t: number): Vec2 {
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t
+  };
+}
+
+function lerpAngleDeg(fromDeg: number, toDeg: number, t: number): number {
+  let diff = toDeg - fromDeg;
+  while (diff > 180) diff -= 360;
+  while (diff < -180) diff += 360;
+  return fromDeg + diff * t;
+}
+
+function retractEase(u: number): number {
+  return 0.5 * u + 0.5 * u * u * (3 - 2 * u);
+}
+
 function formatBezierPath(
   p0: Vec2,
   cp1: Vec2,
@@ -262,6 +284,133 @@ export function computeCableVisuals(
   );
 
   return { plugPose, curve, path, highlightPath, shadowPath };
+}
+
+/**
+ * Estimates the arc length of a cubic Bezier curve via average of chord and control-polygon lengths.
+ *
+ * @param curve - Cubic Bezier curve endpoints and control points.
+ * @returns Approximate length in world pixels.
+ */
+export function estimateCurveLength(curve: CableCurve): number {
+  const chord = Math.hypot(curve.p3.x - curve.p0.x, curve.p3.y - curve.p0.y);
+  const poly =
+    Math.hypot(curve.cp1.x - curve.p0.x, curve.cp1.y - curve.p0.y) +
+    Math.hypot(curve.cp2.x - curve.cp1.x, curve.cp2.y - curve.cp1.y) +
+    Math.hypot(curve.p3.x - curve.cp2.x, curve.p3.y - curve.cp2.y);
+  return 0.5 * (chord + poly);
+}
+
+/**
+ * Computes intermediate cable curve and plug pose while a released cable snakes back to its output slot.
+ *
+ * @param sourcePort - Live origin output port the cable retracts into.
+ * @param startCurve - Captured Bezier curve at release time.
+ * @param startPose - Captured plug pose at release time.
+ * @param progress - Normalized retraction progress in `[0, 1]`.
+ * @returns Visual geometry and fading cable opacity for rendering.
+ */
+export function computeRetractCableVisuals(
+  sourcePort: Port,
+  startCurve: CableCurve,
+  startPose: PlugPose,
+  progress: number
+): RetractCableVisuals {
+  const dxOrigin = sourcePort.pos.x - startCurve.p0.x;
+  const dyOrigin = sourcePort.pos.y - startCurve.p0.y;
+  const p0 = sourcePort.pos;
+  const cp1: Vec2 = { x: startCurve.cp1.x + dxOrigin, y: startCurve.cp1.y + dyOrigin };
+  const cp2: Vec2 = { x: startCurve.cp2.x + dxOrigin, y: startCurve.cp2.y + dyOrigin };
+  const p3: Vec2 = { x: startCurve.p3.x + dxOrigin, y: startCurve.p3.y + dyOrigin };
+
+  const u = Math.max(0, Math.min(1, progress));
+  const tau = 1 - retractEase(u);
+
+  const a = lerpVec(p0, cp1, tau);
+  const b = lerpVec(cp1, cp2, tau);
+  const c = lerpVec(cp2, p3, tau);
+  const d = lerpVec(a, b, tau);
+  const e = lerpVec(b, c, tau);
+  const q3 = lerpVec(d, e, tau);
+
+  const chordDx = q3.x - p0.x;
+  const chordDy = q3.y - p0.y;
+  const chordLen = Math.hypot(chordDx, chordDy);
+  const nx = chordLen > 1 ? -chordDy / chordLen : -sourcePort.dir.y;
+  const ny = chordLen > 1 ? chordDx / chordLen : sourcePort.dir.x;
+
+  const waveEnvelope = Math.sin(Math.PI * u) * Math.min(1, chordLen / 160);
+  const waveAmp = 26 * waveEnvelope;
+  const wavePhase = u * Math.PI * 2.2;
+  const w1 = Math.sin(wavePhase) * waveAmp;
+  const w2 = Math.sin(wavePhase - 1.45) * waveAmp;
+  const q1: Vec2 = { x: a.x + nx * w1, y: a.y + ny * w1 };
+  const q2: Vec2 = { x: d.x + nx * w2, y: d.y + ny * w2 };
+
+  const slotAngleDeg = dirToAngleDeg(sourcePort.dir);
+  const tx = q3.x - q2.x;
+  const ty = q3.y - q2.y;
+  const tangentDeg =
+    Math.hypot(tx, ty) > 0.5
+      ? dirToAngleDeg({ x: tx, y: ty })
+      : lerpAngleDeg(startPose.angleDeg, slotAngleDeg, u);
+  const startBlend = Math.min(1, u / 0.18);
+  const curveAngleDeg = lerpAngleDeg(startPose.angleDeg, tangentDeg, startBlend);
+  const dockT = Math.max(0, Math.min(1, (u - 0.45) / 0.55));
+  const dockEase = dockT * dockT * (3 - 2 * dockT);
+  const angleDeg = lerpAngleDeg(curveAngleDeg, slotAngleDeg, dockEase);
+
+  const insertion = startPose.insertion * Math.max(0, 1 - u * 4);
+  const plugLength = PLUG_LENGTH - PLUG_SHAFT_LENGTH * insertion;
+  const rad = (angleDeg * Math.PI) / 180;
+  const cosA = Math.cos(rad);
+  const sinA = Math.sin(rad);
+  const tip: Vec2 = {
+    x: q3.x + plugLength * cosA,
+    y: q3.y + plugLength * sinA
+  };
+  const plugPose: PlugPose = {
+    tip,
+    boot: q3,
+    dir: { x: -cosA, y: -sinA },
+    angleDeg,
+    insertion,
+    lift: startPose.lift * tau
+  };
+
+  const curve: CableCurve = {
+    p0,
+    cp1: q1,
+    cp2: q2,
+    p3: q3,
+    shadowOffsetX: startCurve.shadowOffsetX * tau,
+    shadowOffsetY: startCurve.shadowOffsetY * tau,
+    endShadowX: startCurve.endShadowX * tau,
+    endShadowY: startCurve.endShadowY * tau
+  };
+
+  const path = formatBezierPath(curve.p0, curve.cp1, curve.cp2, curve.p3);
+  const highlightPath = formatBezierPath(
+    curve.p0,
+    curve.cp1,
+    curve.cp2,
+    curve.p3,
+    { x: -0.8 * tau, y: -1.2 * tau },
+    { x: -1.2 * tau, y: -1.8 * tau },
+    { x: -0.8 * tau, y: -1.2 * tau }
+  );
+  const shadowPath = formatBezierPath(
+    curve.p0,
+    curve.cp1,
+    curve.cp2,
+    curve.p3,
+    { x: 2 * tau, y: 3 * tau },
+    { x: curve.shadowOffsetX, y: curve.shadowOffsetY },
+    { x: curve.endShadowX, y: curve.endShadowY }
+  );
+  const cableOpacity = tau >= 0.16 ? 1 : Math.max(0, tau / 0.16);
+
+  return { plugPose, curve, path, highlightPath, shadowPath, cableOpacity };
 }
 
 export interface SpringState2D {

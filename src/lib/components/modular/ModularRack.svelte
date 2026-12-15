@@ -8,7 +8,7 @@
   import RackGridRipple from './RackGridRipple.svelte';
   import { PLUG_LENGTH, RACK_GRID_OFFSET, RACK_GRID_SPACING } from '$lib/modular/geometry';
   import type { ModuleNode, PatchMap } from '$lib/modular/types';
-  import { dirToAngleDeg } from '$lib/modular/cableGeometry';
+  import { computeRetractCableVisuals, dirToAngleDeg } from '$lib/modular/cableGeometry';
   import { RackController } from '$lib/modular/rackController.svelte';
   import { studentProgress } from '$lib/curriculum/progress.svelte';
   import { getDevMode } from '$lib/utils/devMode.svelte';
@@ -181,6 +181,27 @@
           />
         {/if}
       {/if}
+
+      {#each controller.retractingCables as retract (retract.id)}
+        {@const sourceNode = controller.viewport.getNode(retract.sourceId)}
+        {@const sourcePort = sourceNode?.ports.outputs[retract.outputIndex]}
+        {#if sourcePort}
+          {@const visuals = computeRetractCableVisuals(
+            sourcePort,
+            retract.startCurve,
+            retract.startPose,
+            retract.tween.current
+          )}
+          <PatchCable
+            {sourcePort}
+            targetPos={visuals.plugPose.tip}
+            targetDir={sourcePort.dir}
+            dragging={true}
+            overrideVisuals={visuals}
+            cableOpacity={visuals.cableOpacity}
+          />
+        {/if}
+      {/each}
 
       {#each controller.viewport.layoutedNodes as node (node.id)}
         {@const hitHalf = node.ports.outputs.length > 1 ? 16 : 20}

@@ -5,7 +5,8 @@
   import {
     CableSpringAnimation,
     computeCableVisuals,
-    dirToAngleDeg
+    dirToAngleDeg,
+    type CableVisuals
   } from '$lib/modular/cableGeometry';
   import type { Port, Vec2 } from '$lib/modular/types';
   import TsPlug from './TsPlug.svelte';
@@ -20,6 +21,8 @@
     dragging = false,
     scrub = 1,
     impactSeq = 0,
+    overrideVisuals,
+    cableOpacity = 1,
     targetId,
     onStartReconnect,
     onDisconnect
@@ -32,6 +35,8 @@
     dragging?: boolean;
     scrub?: number;
     impactSeq?: number;
+    overrideVisuals?: CableVisuals;
+    cableOpacity?: number;
     targetId?: string;
     onStartReconnect?: (targetId: string, event: PointerEvent) => void;
     onDisconnect?: (targetId: string) => void;
@@ -51,6 +56,7 @@
   let lastImpactSeq = 0;
 
   $effect(() => {
+    if (overrideVisuals) return;
     springAnim.trackEndpoints(sourcePort.pos.x, sourcePort.pos.y, targetPos.x, targetPos.y);
   });
 
@@ -147,113 +153,116 @@
   const sourceAngleDeg = $derived(dirToAngleDeg(sourcePort.dir));
 
   const visuals = $derived(
-    computeCableVisuals(sourcePort, targetPos, targetDir, {
-      scrub,
-      slack,
-      dynamicOffset
-    })
+    overrideVisuals ??
+      computeCableVisuals(sourcePort, targetPos, targetDir, {
+        scrub,
+        slack,
+        dynamicOffset
+      })
   );
 </script>
 
 {#if visuals.path}
   <g class="patch-cable select-none pointer-events-none" role="group">
-    <!-- Pin-anchored perspective shadow -->
-    <path
-      d={visuals.shadowPath}
-      fill="none"
-      stroke="rgba(0, 0, 0, 0.13)"
-      stroke-width="12"
-      stroke-linecap="round"
-    />
+    <g opacity={cableOpacity < 1 ? cableOpacity : undefined}>
+      <!-- Pin-anchored perspective shadow -->
+      <path
+        d={visuals.shadowPath}
+        fill="none"
+        stroke="rgba(0, 0, 0, 0.13)"
+        stroke-width="12"
+        stroke-linecap="round"
+      />
 
-    <!-- Outer dark casing outline -->
-    <path
-      d={visuals.path}
-      fill="none"
-      stroke="#1e293b"
-      stroke-width={outlineWidth}
-      stroke-linecap="round"
-      class={!dragging ? 'transition-[stroke-width] duration-150' : undefined}
-    />
-
-    <!-- Main colored cable core -->
-    <path
-      d={visuals.path}
-      fill="none"
-      stroke={color}
-      stroke-width={coreWidth}
-      stroke-linecap="round"
-      class={!dragging
-        ? `transition-[stroke-width,filter] duration-150 ${hovered ? 'brightness-125' : ''}`
-        : undefined}
-    />
-
-    <!-- Cylindrical specular highlight -->
-    <path
-      d={visuals.highlightPath}
-      fill="none"
-      stroke="rgba(255, 255, 255, 0.32)"
-      stroke-width="2"
-      stroke-linecap="round"
-    />
-
-    <!-- Energy surge pulse traveling source -> target upon seating -->
-    {#key surgeKey}
-      {#if surgeKey > 0 && !dragging}
-        <path
-          d={visuals.path}
-          pathLength={1}
-          fill="none"
-          stroke={color}
-          stroke-width={SURGE_GLOW_WIDTH}
-          stroke-linecap="round"
-          stroke-dasharray="0.24 1.3"
-          class="cable-surge-glow"
-        />
-        <path
-          d={visuals.path}
-          pathLength={1}
-          fill="none"
-          stroke="var(--color-glow-cream)"
-          stroke-width={SURGE_CORE_WIDTH}
-          stroke-linecap="round"
-          stroke-dasharray="0.18 1.3"
-          class="cable-surge-core"
-        />
-      {/if}
-    {/key}
-
-    <!-- Transparent hit area for hover strumming interaction -->
-    {#if !dragging}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- Outer dark casing outline -->
       <path
         d={visuals.path}
         fill="none"
-        stroke="transparent"
-        stroke-width="32"
-        class="pointer-events-auto cursor-pointer"
-        onpointerenter={handleCablePointerEnter}
-        onpointermove={handleCablePointerMove}
-        onpointerleave={handleCablePointerLeave}
-      />
-    {/if}
-
-    <!-- Output connector on source module (rendered in front of cable) -->
-    <g transform="translate({sourcePort.pos.x}, {sourcePort.pos.y}) rotate({sourceAngleDeg})">
-      <rect
-        x="-7.5"
-        y="-11"
-        width="15"
-        height="22"
-        rx="4"
-        fill="#334155"
         stroke="#1e293b"
-        stroke-width="2"
+        stroke-width={outlineWidth}
+        stroke-linecap="round"
+        class={!dragging ? 'transition-[stroke-width] duration-150' : undefined}
       />
+
+      <!-- Main colored cable core -->
+      <path
+        d={visuals.path}
+        fill="none"
+        stroke={color}
+        stroke-width={coreWidth}
+        stroke-linecap="round"
+        class={!dragging
+          ? `transition-[stroke-width,filter] duration-150 ${hovered ? 'brightness-125' : ''}`
+          : undefined}
+      />
+
+      <!-- Cylindrical specular highlight -->
+      <path
+        d={visuals.highlightPath}
+        fill="none"
+        stroke="rgba(255, 255, 255, 0.32)"
+        stroke-width="2"
+        stroke-linecap="round"
+      />
+
+      <!-- Energy surge pulse traveling source -> target upon seating -->
+      {#key surgeKey}
+        {#if surgeKey > 0 && !dragging}
+          <path
+            d={visuals.path}
+            pathLength={1}
+            fill="none"
+            stroke={color}
+            stroke-width={SURGE_GLOW_WIDTH}
+            stroke-linecap="round"
+            stroke-dasharray="0.24 1.3"
+            class="cable-surge-glow"
+          />
+          <path
+            d={visuals.path}
+            pathLength={1}
+            fill="none"
+            stroke="var(--color-glow-cream)"
+            stroke-width={SURGE_CORE_WIDTH}
+            stroke-linecap="round"
+            stroke-dasharray="0.18 1.3"
+            class="cable-surge-core"
+          />
+        {/if}
+      {/key}
+
+      <!-- Transparent hit area for hover strumming interaction -->
+      {#if !dragging}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <path
+          d={visuals.path}
+          fill="none"
+          stroke="transparent"
+          stroke-width="32"
+          class="pointer-events-auto cursor-pointer"
+          onpointerenter={handleCablePointerEnter}
+          onpointermove={handleCablePointerMove}
+          onpointerleave={handleCablePointerLeave}
+        />
+      {/if}
+
+      <!-- Output connector on source module (rendered in front of cable) -->
+      <g transform="translate({sourcePort.pos.x}, {sourcePort.pos.y}) rotate({sourceAngleDeg})">
+        <rect
+          x="-7.5"
+          y="-11"
+          width="15"
+          height="22"
+          rx="4"
+          fill="#334155"
+          stroke="#1e293b"
+          stroke-width="2"
+        />
+      </g>
     </g>
 
     <!-- TS plug at target end (rendered after cable so cable end tucks into rubber boot) -->
-    <g transform="translate({targetPos.x}, {targetPos.y})">
+    <g transform="translate({visuals.plugPose.tip.x}, {visuals.plugPose.tip.y})">
       <TsPlug
         {color}
         insertion={visuals.plugPose.insertion}
