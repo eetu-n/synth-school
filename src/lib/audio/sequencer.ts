@@ -5,6 +5,15 @@ import type OscNode from "$lib/audio/nodes/OscNode";
 const RETRIGGER_GAP_SEC = 0.04;
 const MAX_RETRIGGER_GAP_RATIO = 0.25;
 
+export interface ScheduledNote {
+    midi: number;
+    hz: number;
+    startTime: number;
+    endTime: number;
+}
+
+export type SequencerScheduleListener = (notes: readonly ScheduledNote[], fromTime: number) => void;
+
 const MELODIES: readonly AbcTune[] = Object.values(
     import.meta.glob<string>("./melodies/*.abc", {
         query: "?raw",
@@ -26,11 +35,34 @@ export default class Sequencer {
     private context: AudioContext;
     private osc: OscNode;
     private env: EnvelopeNode;
+    private scheduledNotes: ScheduledNote[] = [];
+    private listeners = new Set<SequencerScheduleListener>();
 
     constructor(context: AudioContext, osc: OscNode, env: EnvelopeNode) {
         this.context = context;
         this.osc = osc;
         this.env = env;
+    }
+
+    getScheduledNotes(): readonly ScheduledNote[] {
+        return this.scheduledNotes;
+    }
+
+    getNoteAt(time = this.context.currentTime): ScheduledNote | null {
+        for (let i = this.scheduledNotes.length - 1; i >= 0; i--) {
+            const note = this.scheduledNotes[i];
+            if (note.startTime <= time) {
+                return note;
+            }
+        }
+        return null;
+    }
+
+    subscribe(listener: SequencerScheduleListener): () => void {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
     }
 
     play(source?: string | AbcTune, tempoBpm?: number): void {
@@ -49,6 +81,7 @@ export default class Sequencer {
         this.osc.cancelFrequencySchedule(now);
         this.env.gateOff(now);
 
+        const notes: ScheduledNote[] = [];
         let t = now;
         for (let i = 0; i < tune.events.length; i++) {
             const event = tune.events[i];
@@ -59,12 +92,18 @@ export default class Sequencer {
                     next?.midi === event.midi
                         ? Math.min(RETRIGGER_GAP_SEC, dur * MAX_RETRIGGER_GAP_RATIO)
                         : 0;
-                this.osc.scheduleFrequency(midiToHz(event.midi), t);
+                const hz = midiToHz(event.midi);
+                const endTime = t + dur - gap;
+                this.osc.scheduleFrequency(hz, t);
                 this.env.gateOn(t);
-                this.env.gateOff(t + dur - gap);
+                this.env.gateOff(endTime);
+                notes.push({ midi: event.midi, hz, startTime: t, endTime });
             }
             t += dur;
         }
+
+        this.scheduledNotes = notes;
+        this.notify(now);
     }
 
     playRandom(tempoBpm?: number): void {
@@ -74,5 +113,13 @@ export default class Sequencer {
     stop(atTime = this.context.currentTime): void {
         this.osc.cancelFrequencySchedule(atTime);
         this.env.gateOff(atTime);
+        this.scheduledNotes = [];
+        this.notify(atTime);
+    }
+
+    private notify(fromTime: number): void {
+        for (const listener of this.listeners) {
+            listener(this.scheduledNotes, fromTime);
+        }
     }
 }

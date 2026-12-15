@@ -19,11 +19,14 @@
   let {
     outputNode = null,
     node = $bindable<RoutedAudioNode | null>(null),
+    sequencer = $bindable<Sequencer | null>(null),
   }: {
     outputNode?: RoutedAudioNode | null;
     node?: RoutedAudioNode | null;
+    sequencer?: Sequencer | null;
   } = $props();
 
+  let activeWave = $state<OscWaveform>("sawtooth");
   let mixerNode = $state<VcaNode | null>(null);
   let voices = $state<Record<OscWaveform, { osc: OscNode | null; env: EnvelopeNode | null }>>({
     sawtooth: { osc: null, env: null },
@@ -47,8 +50,16 @@
     node = mixerNode;
   });
 
+  $effect(() => {
+    sequencer = sequencers[activeWave];
+  });
+
   function handleGate(wave: OscWaveform, active: boolean) {
     if (!active) return;
+    if (activeWave !== wave) {
+      sequencers[activeWave]?.stop();
+      activeWave = wave;
+    }
     sequencers[wave]?.play();
   }
 </script>

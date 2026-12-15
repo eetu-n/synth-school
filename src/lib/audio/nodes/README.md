@@ -8,5 +8,5 @@ Native Web Audio building-block nodes and filter analysis utilities:
 - `LfoNode.ts`: Low-frequency modulator (`AutomationNode`) mapping an `OscillatorNode` to a `[min, max]` control signal interval.
 - `NoiseNode.ts`: Looping white-noise buffer generator with smoothed output gating.
 - `periodicWaves.ts`: Fourier-series `PeriodicWave` builder for additive synthesis demos.
-- `CascadingFilterNode.ts`: Multi-stage filter chaining native biquads to support `0` (bypass) or variable slopes (12/24/48 dB/oct).
+- `CascadingFilterNode.ts`: Multi-stage filter chaining native biquads to support `0` (bypass) or variable slopes (12/24/48 dB/oct), with optional `Sequencer` MIDI-follow key tracking.
 - `FilterResponseAnalyzer.ts`: Response curve and band boundary calculation (passband, transition band, stopband).

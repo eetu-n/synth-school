@@ -4,12 +4,19 @@
     interface Props extends HTMLInputAttributes {
         checked?: boolean;
         colored?: boolean;
+        verticalLayout?: boolean;
     }
 
-    let { checked = $bindable(false), colored = false, children, ...rest }: Props = $props();
+    let { 
+        checked = $bindable(false),
+        colored = false,
+        verticalLayout = false,
+        children,
+        ...rest
+    }: Props = $props();
 </script>
 
-<label class="inline-flex items-center gap-[0.5em] cursor-pointer">
+<label class="inline-flex items-center gap-[0.5em] cursor-pointer" class:flex-col-reverse={verticalLayout}>
     <div class="relative inline-block w-[2em] h-[1.1em] flex-shrink-0">
         <input 
             type="checkbox" 

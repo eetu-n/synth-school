@@ -16,6 +16,9 @@
   let startY = $state(0);
   let startPercent = $state(0);
 
+  const TRACK_LENGTH = 197.9;
+  const CIRCUMFERENCE = 263.9;
+
   const range = $derived(max - min);
   
   function valueToPercent(v: number) {
@@ -42,6 +45,18 @@
 
   // Percent [0, 1] for visual display
   const percent = $derived(valueToPercent(value));
+  const isBipolar = $derived(min < 0 && max > 0);
+  const zeroPercent = $derived(isBipolar ? valueToPercent(0) : 0);
+  const bipolarStart = $derived(Math.min(zeroPercent, percent));
+  const bipolarLength = $derived(Math.abs(percent - zeroPercent) * TRACK_LENGTH);
+  const formattedValue = $derived.by(() => {
+    const normalized = step < 1 ? Number(value.toFixed(2)) : Math.round(value);
+    const clean = normalized === 0 ? 0 : normalized;
+    const sign = isBipolar && clean > 0 ? "+" : "";
+    const numStr = step < 1 ? clean.toFixed(2) : String(clean);
+    const suffix = unit ? (unit === "%" ? "%" : ` ${unit}`) : "";
+    return `${sign}${numStr}${suffix}`;
+  });
   
   // Rotation for the pointer (7:30 to 4:30)
   const rotation = $derived(percent * 270 - 135);
@@ -112,6 +127,7 @@
     aria-valuemin={min}
     aria-valuemax={max}
     aria-valuenow={value}
+    aria-valuetext={formattedValue}
     aria-labelledby={label ? `knob-label-${label}` : undefined}
     tabindex="0"
     class="relative cursor-ns-resize group outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-full"
@@ -133,22 +149,37 @@
         stroke="currentColor"
         stroke-width="12"
         class="text-base-300"
-        stroke-dasharray="197.9 65.9"
+        stroke-dasharray="{TRACK_LENGTH} 65.9"
         stroke-linecap="round"
       />
       <!-- Active Track -->
-      <circle
-        cx="50"
-        cy="50"
-        r="42"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="12"
-        class="text-primary transition-all duration-75"
-        stroke-dasharray="197.9 263.8"
-        stroke-dashoffset={197.9 * (1 - percent)}
-        stroke-linecap="round"
-      />
+      {#if isBipolar}
+        <circle
+          cx="50"
+          cy="50"
+          r="42"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="12"
+          class="text-primary transition-all duration-75"
+          stroke-dasharray="{bipolarLength} {CIRCUMFERENCE}"
+          stroke-dashoffset={-bipolarStart * TRACK_LENGTH}
+          stroke-linecap="round"
+        />
+      {:else}
+        <circle
+          cx="50"
+          cy="50"
+          r="42"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="12"
+          class="text-primary transition-all duration-75"
+          stroke-dasharray="{TRACK_LENGTH} 263.8"
+          stroke-dashoffset={TRACK_LENGTH * (1 - percent)}
+          stroke-linecap="round"
+        />
+      {/if}
     </svg>
 
     <!-- Knob Face -->
@@ -166,7 +197,7 @@
   </div>
 
   <span class="text-[10px] font-mono font-bold text-base-content/60 bg-base-300/30 px-1.5 py-0.5 rounded leading-none mt-1">
-    {step < 1 ? value.toFixed(2) : Math.round(value)}{unit ? ` ${unit}` : ''}
+    {formattedValue}
   </span>
 </div>
 
