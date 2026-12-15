@@ -31,7 +31,6 @@
     import NoiseAudioNode from "$lib/components/audio/nodes/Noise.svelte";
     import ParameterMatchQuiz from "$lib/components/quiz/ParameterMatchQuiz.svelte";
     import GateButton from "$lib/components/ui/inputs/GateButton.svelte";
-    import Toggle from "$lib/components/ui/inputs/Toggle.svelte";
     import Frequency from "$lib/components/ui/viz/Frequency.svelte";
     import {
         computeRoundDifficulty,
@@ -116,7 +115,8 @@
     let userParams = $state<FilterMatchParams>({ ...DEFAULT_FILTER_PARAMS });
     let sampledTarget = $state<FilterMatchParams>({ ...DEFAULT_FILTER_PARAMS });
     let targetPlaying = $state(false);
-    let userPlaying = $state(false);
+    let userButtonPlaying = $state(false);
+    let userKnobPlaying = $state(false);
     let userNoiseNode = $state<NoiseNode | null>(null);
     let userLineData = $state<{ f: number; value: number }[]>(EMPTY_LINE_DATA);
 
@@ -155,12 +155,22 @@
 
     function buildParameterSpecs(targetParams: FilterMatchParams): ParameterSpec<any>[] {
         return activeKeys.map((key) => {
-            if (key === "type" || key === "slope") {
+            if (key === "type") {
                 return {
                     key,
                     label: PARAMETER_LABELS[key],
-                    target: targetParams[key],
-                    mode: "exact" as const
+                    target: targetParams.type,
+                    mode: "exact" as const,
+                    format: (v: FilterType) => v.charAt(0).toUpperCase() + v.slice(1)
+                };
+            }
+            if (key === "slope") {
+                return {
+                    key,
+                    label: PARAMETER_LABELS[key],
+                    target: targetParams.slope,
+                    mode: "exact" as const,
+                    format: (v: number) => `${v * 12} dB/oct`
                 };
             }
             const { mode, tolerance } = resolveNumericTolerance(key);
@@ -169,7 +179,8 @@
                 label: PARAMETER_LABELS[key],
                 target: targetParams[key],
                 mode,
-                tolerance
+                tolerance,
+                format: (v: number) => (key === "cutoff" ? `${Math.round(v)} Hz` : v.toFixed(1))
             };
         });
     }
@@ -201,7 +212,8 @@
 
     function resetRound(difficulty?: number) {
         targetPlaying = false;
-        userPlaying = false;
+        userButtonPlaying = false;
+        userKnobPlaying = false;
         const initialUser = makeInitialUserParams();
         userParams = initialUser;
         sampledTarget = sampleDistinctTarget(initialUser, difficulty);
@@ -238,22 +250,22 @@
 
     <NoiseAudioNode
         name="filterMatchUserNoise"
-        playing={userPlaying && !targetPlaying}
+        playing={(userButtonPlaying || userKnobPlaying) && !targetPlaying}
         outputNode={null}
         bind:node={userNoiseNode}
     />
 
     <div class="flex flex-col gap-4 w-full min-h-0 flex-1 overflow-y-auto pr-1">
         <div class="flex flex-col sm:flex-row items-center justify-center gap-2">
-            <div class="flex flex-row sm:flex-col items-center justify-center gap-4 p-4 bg-base-200/50 rounded-xl flex-shrink-0">
-                <GateButton bind:gate={targetPlaying} label="Play Target" />
-                <Toggle
-                    bind:checked={userPlaying}
-                    colored={true}
-                    verticalLayout={true}
-                    label="Play Filter"
-                />
+            <div class="flex flex-row sm:flex-col items-center justify-center gap-3 p-4 bg-base-200/50 rounded-xl flex-shrink-0">
+                <GateButton bind:gate={targetPlaying} label="Play Target" class="w-32" />
+                <GateButton bind:gate={userButtonPlaying} label="Play Filter" class="w-32" />
             </div>
+
+            <div
+                class="w-32 h-px sm:w-px sm:h-auto sm:self-stretch sm:my-4 bg-base-content/15 flex-shrink-0"
+                aria-hidden="true"
+            ></div>
 
             <FilterDemo
                 inputNode={userNoiseNode}
@@ -262,6 +274,7 @@
                 enableCutoff={matchSet.has("cutoff")}
                 enableResonance={matchSet.has("q")}
                 enableSlope={matchSet.has("slope")}
+                onKnobInteract={(active) => (userKnobPlaying = active)}
                 bind:type={userParams.type}
                 bind:cutoff={userParams.cutoff}
                 bind:q={userParams.q}

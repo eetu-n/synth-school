@@ -79,11 +79,11 @@
         const result = evaluateParameters(effectiveParameters, actuals);
         if (result.passed) {
             correctSeq += 1;
+            evaluation = result;
             if (isStreakMode) {
                 streak += 1;
                 if (streak < targetCount) {
                     advanceSeq += 1;
-                    evaluation = null;
                     currentRound += 1;
                     onRoundChange?.(
                         currentRound,
@@ -91,21 +91,18 @@
                     );
                     return;
                 }
-                evaluation = result;
                 if (!allCompleted) {
                     allCompleted = true;
                     onCorrect?.();
                 }
             } else if (hasMoreRounds) {
                 advanceSeq += 1;
-                evaluation = null;
                 currentRound += 1;
                 onRoundChange?.(
                     currentRound,
                     computeRoundDifficulty(currentRound, targetCount, progressiveDifficulty)
                 );
             } else {
-                evaluation = result;
                 if (!allCompleted) {
                     allCompleted = true;
                     onCorrect?.();
@@ -152,7 +149,17 @@
                     {evaluation.passed ? "Correct" : "Incorrect"}
                 </h4>
             </div>
-            {#if !evaluation.passed}
+            {#if evaluation.passed}
+                <ul class="text-xs mt-2 flex flex-wrap gap-x-6 gap-y-1 opacity-85">
+                    {#each evaluation.results as item (item.key)}
+                        <li>
+                            <span class="font-semibold">{item.label}:</span>
+                            <span class="font-mono">{item.targetDisplay}</span>
+                            <span class="opacity-75">(your guess: <span class="font-mono">{item.actualDisplay}</span>)</span>
+                        </li>
+                    {/each}
+                </ul>
+            {:else}
                 <ul class="text-xs mt-2 grid grid-cols-2 gap-x-4 gap-y-1 list-disc list-inside opacity-80">
                     {#each evaluation.results.filter((r) => !r.passed) as item (item.key)}
                         <li>

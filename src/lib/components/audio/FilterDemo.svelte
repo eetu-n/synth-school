@@ -27,6 +27,7 @@
     sequencer = null,
     enableMidiFollow = false,
     midiFollow = $bindable(false),
+    onKnobInteract,
   }: {
     inputNode?: RoutedAudioNode | null;
     outputNode?: RoutedAudioNode | null;
@@ -45,11 +46,28 @@
     sequencer?: Sequencer | null;
     enableMidiFollow?: boolean;
     midiFollow?: boolean;
+    onKnobInteract?: (active: boolean) => void;
   } = $props();
 
   // — UI state —
   let cutoffOffsetOctaves = $state(0);
   let scheduleVersion = $state(0);
+  let cutoffInteracting = false;
+  let qInteracting = false;
+  let lastKnobInteracting = false;
+
+  function setKnobInteracting(which: "cutoff" | "q", active: boolean) {
+    if (which === "cutoff") {
+      cutoffInteracting = active;
+    } else {
+      qInteracting = active;
+    }
+    const next = cutoffInteracting || qInteracting;
+    if (next !== lastKnobInteracting) {
+      lastKnobInteracting = next;
+      onKnobInteract?.(next);
+    }
+  }
 
   const MIN_CUTOFF = 20;
   const MIDI_FOLLOW_REF = 60;
@@ -184,6 +202,7 @@
             scale="linear"
             defaultValue={0}
             size={80}
+            onInteract={(active) => setKnobInteracting("cutoff", active)}
           />
         {:else}
           <Knob
@@ -196,6 +215,7 @@
             scale="log"
             defaultValue={500}
             size={80}
+            onInteract={(active) => setKnobInteracting("cutoff", active)}
           />
         {/if}
       {/if}
@@ -208,6 +228,7 @@
           label="Resonance (Q)"
           defaultValue={1}
           size={80}
+          onInteract={(active) => setKnobInteracting("q", active)}
         />
       {/if}
     </div>

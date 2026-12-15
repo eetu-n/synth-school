@@ -204,6 +204,8 @@ export interface ParameterSpec<T = number | string> {
     mode?: ToleranceMode;
     /** Custom predicate overriding `mode` and `tolerance`. */
     match?: (actual: T, target: T) => boolean;
+    /** Formats target/actual values for display. */
+    format?: (value: T) => string;
 }
 
 export interface ParameterMatchResult {
@@ -211,6 +213,8 @@ export interface ParameterMatchResult {
     label: string;
     passed: boolean;
     direction: "match" | "low" | "high" | "mismatch";
+    targetDisplay: string;
+    actualDisplay: string;
 }
 
 export interface MatchEvaluation {

@@ -42,27 +42,40 @@ function numericDirection(actual: number, target: number): "low" | "high" | "mis
     return "mismatch";
 }
 
+function formatParameterValue<T>(spec: ParameterSpec<T>, value: T): string {
+    if (spec.format) {
+        return spec.format(value);
+    }
+    if (typeof value === "number") {
+        if (!Number.isFinite(value)) return String(value);
+        return Number(value.toFixed(2)).toString();
+    }
+    return String(value ?? "");
+}
+
 /**
  * Evaluates a single actual parameter value against its `ParameterSpec` tolerance rule.
  */
 export function matchParameter<T>(spec: ParameterSpec<T>, actual: T): ParameterMatchResult {
     const label = spec.label ?? spec.key;
+    const targetDisplay = formatParameterValue(spec, spec.target);
+    const actualDisplay = formatParameterValue(spec, actual);
 
     if (spec.match) {
         const passed = spec.match(actual, spec.target);
         if (passed) {
-            return { key: spec.key, label, passed: true, direction: "match" };
+            return { key: spec.key, label, passed: true, direction: "match", targetDisplay, actualDisplay };
         }
         const direction =
             typeof actual === "number" && typeof spec.target === "number"
                 ? numericDirection(actual, spec.target)
                 : "mismatch";
-        return { key: spec.key, label, passed: false, direction };
+        return { key: spec.key, label, passed: false, direction, targetDisplay, actualDisplay };
     }
 
     if (typeof actual === "number" && typeof spec.target === "number") {
         if (!Number.isFinite(actual) || !Number.isFinite(spec.target)) {
-            return { key: spec.key, label, passed: false, direction: "mismatch" };
+            return { key: spec.key, label, passed: false, direction: "mismatch", targetDisplay, actualDisplay };
         }
 
         const mode = spec.mode ?? "absolute";
@@ -97,7 +110,9 @@ export function matchParameter<T>(spec: ParameterSpec<T>, actual: T): ParameterM
             key: spec.key,
             label,
             passed,
-            direction: passed ? "match" : numericDirection(actual, spec.target)
+            direction: passed ? "match" : numericDirection(actual, spec.target),
+            targetDisplay,
+            actualDisplay
         };
     }
 
@@ -106,7 +121,9 @@ export function matchParameter<T>(spec: ParameterSpec<T>, actual: T): ParameterM
         key: spec.key,
         label,
         passed,
-        direction: passed ? "match" : "mismatch"
+        direction: passed ? "match" : "mismatch",
+        targetDisplay,
+        actualDisplay
     };
 }
 

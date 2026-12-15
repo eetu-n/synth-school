@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
+
   let {
     value = $bindable(0),
     min = 0,
@@ -10,11 +12,50 @@
     exponent = 2,     // Used if scale is "exp"
     unit = "",
     defaultValue = value,
+    onInteract = undefined as ((active: boolean) => void) | undefined,
   } = $props();
 
   let isDragging = $state(false);
   let startY = $state(0);
   let startPercent = $state(0);
+  let isPulsing = false;
+  let lastReportedActive = false;
+  let pulseTimer: ReturnType<typeof setTimeout> | null = null;
+  const INTERACT_PULSE_MS = 350;
+
+  function syncActive() {
+    const active = isDragging || isPulsing;
+    if (active !== lastReportedActive) {
+      lastReportedActive = active;
+      onInteract?.(active);
+    }
+  }
+
+  function triggerPulse() {
+    if (pulseTimer !== null) {
+      clearTimeout(pulseTimer);
+    }
+    isPulsing = true;
+    syncActive();
+    pulseTimer = setTimeout(() => {
+      pulseTimer = null;
+      isPulsing = false;
+      syncActive();
+    }, INTERACT_PULSE_MS);
+  }
+
+  onDestroy(() => {
+    if (pulseTimer !== null) {
+      clearTimeout(pulseTimer);
+      pulseTimer = null;
+    }
+    isDragging = false;
+    isPulsing = false;
+    if (lastReportedActive) {
+      lastReportedActive = false;
+      onInteract?.(false);
+    }
+  });
 
   const TRACK_LENGTH = 197.9;
   const CIRCUMFERENCE = 263.9;
@@ -63,6 +104,7 @@
 
   function handlePointerDown(e: PointerEvent) {
     isDragging = true;
+    syncActive();
     startY = e.clientY;
     startPercent = valueToPercent(value);
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -82,6 +124,7 @@
 
   function handlePointerUp() {
     isDragging = false;
+    syncActive();
   }
 
   function handleWheel(e: WheelEvent) {
@@ -95,6 +138,7 @@
     
     newValue = Math.round(newValue / step) * step;
     value = Math.max(min, Math.min(max, newValue));
+    triggerPulse();
   }
 
   function handleKeyDown(e: KeyboardEvent) {
@@ -109,11 +153,13 @@
       let newValue = percentToValue(newP);
       newValue = Math.round(newValue / step) * step;
       value = Math.max(min, Math.min(max, newValue));
+      triggerPulse();
     }
   }
 
   function handleDblClick() {
     value = defaultValue;
+    triggerPulse();
   }
 </script>
 
@@ -135,6 +181,8 @@
     onpointerdown={handlePointerDown}
     onpointermove={handlePointerMove}
     onpointerup={handlePointerUp}
+    onpointercancel={handlePointerUp}
+    onlostpointercapture={handlePointerUp}
     onwheel={handleWheel}
     onkeydown={handleKeyDown}
     ondblclick={handleDblClick}
