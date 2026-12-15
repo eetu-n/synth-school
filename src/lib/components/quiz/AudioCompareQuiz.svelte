@@ -52,10 +52,9 @@
     {:else}
         <Toggle
             colored={true}
+            label={playLabel ?? "Play"}
             bind:checked={() => activeOption?.id === option.id, (v) => setOptionActive(option, v)}
-        >
-            {playLabel ?? "Play"}
-        </Toggle>
+        />
     {/if}
 {/snippet}
 

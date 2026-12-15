@@ -1,22 +1,23 @@
 <script lang="ts">
     import type { HTMLInputAttributes } from 'svelte/elements';
 
-    interface Props extends HTMLInputAttributes {
+    interface Props extends Omit<HTMLInputAttributes, "children"> {
         checked?: boolean;
         colored?: boolean;
         verticalLayout?: boolean;
+        label?: string;
     }
 
     let { 
         checked = $bindable(false),
         colored = false,
         verticalLayout = false,
-        children,
+        label = "",
         ...rest
     }: Props = $props();
 </script>
 
-<label class="inline-flex items-center gap-[0.5em] cursor-pointer" class:flex-col-reverse={verticalLayout}>
+<label class="inline-flex items-center gap-[0.5em] cursor-pointer select-none" class:flex-col-reverse={verticalLayout}>
     <div class="relative inline-block w-[2em] h-[1.1em] flex-shrink-0">
         <input 
             type="checkbox" 
@@ -36,8 +37,10 @@
             class:peer-focus-visible:outline-slider-track={!colored}
         ></span>
     </div>
-    {#if children}
-        {@render children()}
+    {#if label}
+        <span class="text-[10px] uppercase font-black tracking-wider text-text-primary/60 leading-none text-center whitespace-nowrap">
+            {label}
+        </span>
     {/if}
 </label>
 

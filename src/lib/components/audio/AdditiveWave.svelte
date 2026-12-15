@@ -35,7 +35,7 @@
 <Vca gain={isPlaying ? 0.4 : 0} bind:node={vcaNode} {outputNode} />
 
 <div class="flex flex-col gap-6 p-4">
-  <Toggle colored={true} bind:checked={isPlaying}>Play</Toggle>
+  <Toggle colored={true} bind:checked={isPlaying} label="Play" />
 
   <div class="flex flex-col gap-2">
     {#if showOddOnlyLabel}

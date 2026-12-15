@@ -32,6 +32,6 @@
     {#if control === "button"}
         <GateButton bind:gate={isPlaying} label={label ?? "Play"} />
     {:else}
-        <Toggle colored={true} bind:checked={isPlaying}>{label ?? "Play Noise"}</Toggle>
+        <Toggle colored={true} bind:checked={isPlaying} label={label ?? "Play Noise"} />
     {/if}
 </div>

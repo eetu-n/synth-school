@@ -37,7 +37,7 @@
         duration={0.005}
     />
 
-    <Toggle colored={true} bind:checked={play}>Play</Toggle>
+    <Toggle colored={true} bind:checked={play} label="Play" />
 
     <br />
 

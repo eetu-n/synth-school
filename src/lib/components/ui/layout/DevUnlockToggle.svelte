@@ -22,11 +22,8 @@
 >
     <Toggle
         colored={true}
+        label="Unlock Nav"
         aria-label="Unlock all navigation"
         bind:checked={() => devMode.unlocked, handleChange}
-    >
-        <span class="text-xs font-semibold uppercase tracking-wider text-gray-300 select-none whitespace-nowrap">
-            Unlock Nav
-        </span>
-    </Toggle>
+    />
 </div>
