@@ -19,7 +19,6 @@
         <ResponsiveText mobileText="In the other pane" desktopText="On the right" /> there is a spectrogram, a graph that shows sound energy at different frequencies in real time.
         You should be able to see the tall individual peak corresponding to the frequency of the played sine wave, with perhaps some smaller slopes around it.
         These slopes are not actually there, but come as an artifact due to how the spectrogram is calculated.
-
     </p>
 {/snippet}
 
