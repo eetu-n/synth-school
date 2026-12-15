@@ -413,7 +413,7 @@
     </div>
 {/snippet}
 
-{#snippet renderActions({ nextHref }: { nextHref: string | null })}
+{#snippet renderActions({ nextHref, isLast }: { nextHref: string | null; isLast: boolean })}
     <div class="flex items-center gap-4">
         {#if isSubmitted && hasMoreRounds && (isCorrectAnswer || isStreakMode)}
             <button
@@ -447,7 +447,7 @@
                     href={nextHref}
                     class="inline-flex items-center justify-center px-8 md:px-12 py-3 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary-variant hover:shadow-xl hover:no-underline transition-all active:scale-95 text-base md:text-lg whitespace-nowrap"
                 >
-                    Continue Lesson
+                    {isLast ? "Finish Lesson" : "Continue Lesson"}
                 </a>
             {:else}
                 <button

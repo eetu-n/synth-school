@@ -18,8 +18,10 @@ const DESKTOP_SIBLING_SPACING = 275;
 const DESKTOP_START_X = 125;
 const DESKTOP_OUTPUT_SPACING = 36;
 
-const MOBILE_PHASE_SPACING = 500;
-const MOBILE_SIBLING_SPACING = 280;
+const MOBILE_MIN_PHASE_SPACING = 320;
+const MOBILE_MAX_PHASE_SPACING = 500;
+const MOBILE_PHASE_SPACING_RATIO = 0.52;
+export const MOBILE_SIBLING_SPACING = 280;
 const MOBILE_EDGE_PADDING = 24;
 const MOBILE_TOP_OFFSET = 70;
 const MOBILE_BAND_PAD_TOP = 100;
@@ -105,6 +107,14 @@ export function computeNodePorts(
   };
 }
 
+function computeMobilePhaseSpacing(containerHeight: number): number {
+  if (containerHeight <= 0) return MOBILE_MAX_PHASE_SPACING;
+  return Math.max(
+    MOBILE_MIN_PHASE_SPACING,
+    Math.min(MOBILE_MAX_PHASE_SPACING, Math.round(containerHeight * MOBILE_PHASE_SPACING_RATIO))
+  );
+}
+
 /**
  * Computes positions, ports, and bounds for all module nodes in the rack.
  *
@@ -135,6 +145,7 @@ export function computeRackLayout(
   const numPhases = sortedPhases.length;
   const height = containerHeight > 0 ? containerHeight : 500;
   const centerY = height / 2 - CARD_CENTER_Y_OFFSET;
+  const mobilePhaseSpacing = computeMobilePhaseSpacing(containerHeight);
 
   const scrollablePhases: ScrollablePhaseBand[] = [];
   const mobilePhaseRows = new Map<number, { rowStartX: number; rowY: number }>();
@@ -149,7 +160,7 @@ export function computeRackLayout(
       const count = siblings.length;
       const rowWidth = (count - 1) * MOBILE_SIBLING_SPACING + MOBILE_CARD_WIDTH;
       // Bottom-up: Phase 1 at bottom, higher phases stacked above
-      const rowY = MOBILE_TOP_OFFSET + (numPhases - 1 - phaseIndex) * MOBILE_PHASE_SPACING;
+      const rowY = MOBILE_TOP_OFFSET + (numPhases - 1 - phaseIndex) * mobilePhaseSpacing;
       const canScroll = count > 1 && rowWidth + MOBILE_EDGE_PADDING * 2 > viewportWidth;
 
       let rowStartX: number;
@@ -166,7 +177,7 @@ export function computeRackLayout(
           phase,
           top: rowY - MOBILE_BAND_PAD_TOP,
           bottom: Math.min(
-            rowY + MOBILE_PHASE_SPACING - 120,
+            rowY + mobilePhaseSpacing - 120,
             rowY + maxPlatformBottom + JACK_LENGTH + MOBILE_BAND_PAD_BOTTOM
           ),
           maxScroll
@@ -220,7 +231,7 @@ export function computeRackLayout(
       }
     }
     rackWidth = containerWidth;
-    rackHeight = Math.max(containerHeight, maxY + MOBILE_PHASE_SPACING);
+    rackHeight = Math.max(containerHeight, maxY + mobilePhaseSpacing);
   } else {
     let maxX = 0;
     for (const node of layoutedNodes) {

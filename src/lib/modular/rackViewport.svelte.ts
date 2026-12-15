@@ -1,18 +1,35 @@
 import type { LayoutedModuleNode, ModuleNode, NodeMeasurements, RackAxis, Vec2 } from './types';
 import {
+  MOBILE_SIBLING_SPACING,
   computeRackLayout,
   type RackLayoutResult,
   type ScrollablePhaseBand
 } from './rackLayout';
+import type { PendingModuleReveal } from '$lib/curriculum/progress.svelte';
 import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 
 const MOBILE_BREAKPOINT_PX = 768;
+const MOBILE_BOTTOM_ALIGN_MARGIN_PX = 48;
+const MOBILE_CLIMB_DELAY_MS = 180;
+const MOBILE_CLIMB_DURATION_MS = 700;
 const WHEEL_LINE_DELTA_PX = 20;
 const PHASE_DRAG_THRESHOLD_PX = 6;
 const PHASE_MOMENTUM_FRICTION = 0.92;
 const PHASE_MOMENTUM_MIN_VELOCITY = 0.08;
 const PHASE_MOMENTUM_STOP_VELOCITY = 0.02;
 const PHASE_MOMENTUM_MAX_AGE_MS = 80;
+
+export interface MobileScrollSyncOptions {
+  completedIds: ReadonlySet<string>;
+  lastCompletedId: string | null;
+  consumeReveal?: () => PendingModuleReveal | null;
+}
+
+interface MobileScrollTarget {
+  scrollTop: number;
+  phase?: number;
+  phaseScrollX?: number;
+}
 
 interface PhaseGestureState {
   pointerId: number;
@@ -45,6 +62,9 @@ export class RackViewport {
   private initialMobileSet = false;
   private phaseGesture: PhaseGestureState | null = null;
   private momentumRafId: number | null = null;
+  private scrollAnimRafId: number | null = null;
+  private scrollAnimDelayTimer: ReturnType<typeof setTimeout> | null = null;
+  private scrollReassertRafId: number | null = null;
   private suppressNextClick = false;
   private suppressClickTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -117,6 +137,7 @@ export class RackViewport {
   }
 
   handlePointerDown(event: PointerEvent) {
+    this.cancelScrollAnimation();
     this.stopPhaseMomentum();
     if (event.button !== 0 || !this.containerEl) return;
 
@@ -223,6 +244,7 @@ export class RackViewport {
   }
 
   cancelPhaseScroll() {
+    this.cancelScrollAnimation();
     this.stopPhaseMomentum();
     this.phaseGesture = null;
     this.isPhaseScrolling = false;
@@ -236,6 +258,7 @@ export class RackViewport {
   }
 
   startPan(event: PointerEvent): boolean {
+    this.cancelScrollAnimation();
     if (!this.isPanTarget(event) || !this.containerEl) return false;
     this.isPanning = true;
     this.panStart = {
@@ -262,6 +285,7 @@ export class RackViewport {
   }
 
   handleWheel(event: WheelEvent) {
+    this.cancelScrollAnimation();
     if (!this.containerEl) return;
     if (this.axis === 'x') {
       if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
@@ -303,27 +327,82 @@ export class RackViewport {
     this.measurements[id] = next;
   }
 
-  syncMobileScroll() {
+  cancelScrollAnimation() {
+    if (this.scrollAnimDelayTimer !== null) {
+      clearTimeout(this.scrollAnimDelayTimer);
+      this.scrollAnimDelayTimer = null;
+    }
+    if (typeof cancelAnimationFrame !== 'undefined') {
+      if (this.scrollAnimRafId !== null) {
+        cancelAnimationFrame(this.scrollAnimRafId);
+        this.scrollAnimRafId = null;
+      }
+      if (this.scrollReassertRafId !== null) {
+        cancelAnimationFrame(this.scrollReassertRafId);
+        this.scrollReassertRafId = null;
+      }
+    } else {
+      this.scrollAnimRafId = null;
+      this.scrollReassertRafId = null;
+    }
+  }
+
+  resetMobileScroll(consumeReveal?: () => PendingModuleReveal | null) {
+    this.initialMobileSet = false;
+    this.cancelPhaseScroll();
+    consumeReveal?.();
+  }
+
+  syncMobileScroll(options: MobileScrollSyncOptions) {
     if (this.axis !== 'y') {
-      this.initialMobileSet = false;
-      this.cancelPhaseScroll();
+      this.resetMobileScroll(this.isReady ? options.consumeReveal : undefined);
       return;
     }
     if (
-      this.containerEl &&
-      this.containerWidth > 0 &&
-      this.containerHeight > 0 &&
-      this.rackWidth > 0 &&
-      this.rackHeight > 0 &&
-      !this.initialMobileSet
+      !this.containerEl ||
+      !this.isReady ||
+      this.rackWidth <= 0 ||
+      this.rackHeight <= 0 ||
+      this.initialMobileSet
     ) {
+      return;
+    }
+
+    this.initialMobileSet = true;
+    const reveal = options.consumeReveal?.() ?? null;
+
+    if (reveal && this.nodeMap.has(reveal.toModuleId)) {
+      const toTarget = this.computeMobileNodeScroll(reveal.toModuleId);
+      const fromNodeId =
+        reveal.fromModuleId && this.nodeMap.has(reveal.fromModuleId)
+          ? reveal.fromModuleId
+          : this.resolveLowestPhaseNodeId();
+      const fromTarget = fromNodeId ? this.computeMobileNodeScroll(fromNodeId) : null;
+
+      if (toTarget && fromTarget) {
+        this.animateMobileScroll(fromTarget, toTarget, MOBILE_CLIMB_DELAY_MS);
+        return;
+      }
+      if (toTarget) {
+        this.applyMobileScrollTarget(toTarget);
+        this.reassertMobileScroll(toTarget);
+        return;
+      }
+    }
+
+    const focusId = this.resolveMobileFocusNodeId(options.completedIds, options.lastCompletedId);
+    const target = focusId ? this.computeMobileNodeScroll(focusId) : null;
+    if (target) {
+      this.applyMobileScrollTarget(target);
+      this.reassertMobileScroll(target);
+    } else {
       this.containerEl.scrollTop = this.containerEl.scrollHeight;
       this.containerEl.scrollLeft = 0;
-      this.initialMobileSet = true;
     }
   }
 
   destroy() {
+    this.cancelScrollAnimation();
     this.stopPhaseMomentum();
     if (this.suppressClickTimer !== null) {
       clearTimeout(this.suppressClickTimer);
@@ -333,6 +412,163 @@ export class RackViewport {
     this.isPhaseScrolling = false;
     this.releasePointer();
     this.isPanning = false;
+  }
+
+  private resolveLowestPhaseNodeId(): string | null {
+    let bestId: string | null = null;
+    let bestPhase = Infinity;
+    for (const node of this.getNodes()) {
+      if (node.phase < bestPhase && this.nodeMap.has(node.id)) {
+        bestPhase = node.phase;
+        bestId = node.id;
+      }
+    }
+    return bestId;
+  }
+
+  private resolveMobileFocusNodeId(
+    completedIds: ReadonlySet<string>,
+    lastCompletedId: string | null
+  ): string | null {
+    if (lastCompletedId && completedIds.has(lastCompletedId) && this.nodeMap.has(lastCompletedId)) {
+      return lastCompletedId;
+    }
+    let bestId: string | null = null;
+    let bestPhase = -Infinity;
+    for (const node of this.getNodes()) {
+      if (completedIds.has(node.id) && this.nodeMap.has(node.id) && node.phase >= bestPhase) {
+        bestPhase = node.phase;
+        bestId = node.id;
+      }
+    }
+    return bestId ?? this.resolveLowestPhaseNodeId();
+  }
+
+  private computeMobileNodeScroll(nodeId: string): MobileScrollTarget | null {
+    const node = this.nodeMap.get(nodeId);
+    if (!node) return null;
+
+    const cardBottom = node.position.y + (this.measurements[nodeId]?.platformBottom ?? 160);
+    const maxScrollTop = Math.max(0, this.rackHeight - this.containerHeight);
+    const scrollTop = Math.max(
+      0,
+      Math.min(maxScrollTop, cardBottom + MOBILE_BOTTOM_ALIGN_MARGIN_PX - this.containerHeight)
+    );
+
+    const band = this.scrollablePhases.find((b) => b.phase === node.phase);
+    if (!band) {
+      return { scrollTop };
+    }
+
+    const siblings = this.getNodes().filter((n) => n.phase === node.phase);
+    const nodeIndex = siblings.findIndex((n) => n.id === nodeId);
+    const phaseScrollX =
+      nodeIndex >= 0 ? Math.max(0, Math.min(band.maxScroll, nodeIndex * MOBILE_SIBLING_SPACING)) : 0;
+    return { scrollTop, phase: node.phase, phaseScrollX };
+  }
+
+  private applyMobileScrollTarget(target: MobileScrollTarget) {
+    if (!this.containerEl) return;
+    this.containerEl.scrollTop = target.scrollTop;
+    this.containerEl.scrollLeft = 0;
+
+    if (target.phase !== undefined && target.phaseScrollX !== undefined) {
+      const band = this.scrollablePhases.find((b) => b.phase === target.phase);
+      if (band) {
+        this.setPhaseScrollX(target.phase, target.phaseScrollX, band.maxScroll);
+      }
+    }
+  }
+
+  private reassertMobileScroll(target: MobileScrollTarget) {
+    if (typeof requestAnimationFrame === 'undefined' || !this.containerEl) return;
+    if (this.scrollReassertRafId !== null) {
+      cancelAnimationFrame(this.scrollReassertRafId);
+    }
+    this.scrollReassertRafId = requestAnimationFrame(() => {
+      this.scrollReassertRafId = null;
+      if (!this.containerEl || this.axis !== 'y') return;
+      if (Math.abs(this.containerEl.scrollTop - target.scrollTop) > 1) {
+        this.containerEl.scrollTop = target.scrollTop;
+      }
+      this.containerEl.scrollLeft = 0;
+    });
+  }
+
+  private animateMobileScroll(
+    from: MobileScrollTarget,
+    to: MobileScrollTarget,
+    delayMs: number
+  ) {
+    this.cancelScrollAnimation();
+    if (prefersReducedMotion() || typeof requestAnimationFrame === 'undefined') {
+      this.applyMobileScrollTarget(to);
+      this.reassertMobileScroll(to);
+      return;
+    }
+
+    const dy = to.scrollTop - from.scrollTop;
+    const targetBand =
+      to.phase !== undefined ? this.scrollablePhases.find((b) => b.phase === to.phase) : undefined;
+    const startPhaseX =
+      from.phase === to.phase && from.phaseScrollX !== undefined
+        ? from.phaseScrollX
+        : to.phase !== undefined
+          ? this.getPhaseScrollX(to.phase)
+          : 0;
+    const endPhaseX = to.phaseScrollX ?? startPhaseX;
+    const dx = targetBand ? endPhaseX - startPhaseX : 0;
+
+    if (Math.abs(dy) <= 1 && Math.abs(dx) <= 1) {
+      this.applyMobileScrollTarget(to);
+      this.reassertMobileScroll(to);
+      return;
+    }
+
+    this.applyMobileScrollTarget(from);
+    this.reassertMobileScroll(from);
+
+    this.scrollAnimDelayTimer = setTimeout(() => {
+      this.scrollAnimDelayTimer = null;
+      if (!this.containerEl || this.axis !== 'y') return;
+
+      if (this.scrollReassertRafId !== null) {
+        cancelAnimationFrame(this.scrollReassertRafId);
+        this.scrollReassertRafId = null;
+      }
+
+      const animStartY = this.containerEl.scrollTop;
+      const animStartPhaseX = to.phase !== undefined ? this.getPhaseScrollX(to.phase) : startPhaseX;
+      const startTime = performance.now();
+
+      const step = (now: number) => {
+        if (!this.containerEl || this.axis !== 'y') {
+          this.scrollAnimRafId = null;
+          return;
+        }
+        const t = Math.min(1, (now - startTime) / MOBILE_CLIMB_DURATION_MS);
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+        this.containerEl.scrollTop = animStartY + (to.scrollTop - animStartY) * ease;
+        this.containerEl.scrollLeft = 0;
+
+        if (targetBand && to.phase !== undefined) {
+          this.setPhaseScrollX(
+            to.phase,
+            animStartPhaseX + (endPhaseX - animStartPhaseX) * ease,
+            targetBand.maxScroll
+          );
+        }
+
+        if (t < 1) {
+          this.scrollAnimRafId = requestAnimationFrame(step);
+        } else {
+          this.scrollAnimRafId = null;
+        }
+      };
+
+      this.scrollAnimRafId = requestAnimationFrame(step);
+    }, delayMs);
   }
 
   private isPanTarget(event: PointerEvent): boolean {

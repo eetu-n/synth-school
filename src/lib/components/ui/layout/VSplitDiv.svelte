@@ -85,7 +85,7 @@
         {@render leftSide()}
         {#if nav.prev || nav.next}
             <div class="mt-auto pt-8">
-                <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} />
+                <LessonNavigation prev={nav.prev} next={nav.next} isLast={nav.isLast} {nextClass} />
             </div>
         {/if}
     </div>
@@ -154,7 +154,7 @@
 
             {#if nav.prev || nav.next}
                 <div class="flex-shrink-0 bg-surface border-t border-border/50 px-5 pb-2">
-                    <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} />
+                    <LessonNavigation prev={nav.prev} next={nav.next} isLast={nav.isLast} {nextClass} />
                 </div>
             {/if}
         </div>

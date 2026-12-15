@@ -38,7 +38,7 @@
         leftExtra?: Snippet<[QuizAudioContext]>;
         body: Snippet<[QuizAudioContext]>;
         feedback?: Snippet;
-        actions: Snippet<[{ nextHref: string | null }]>;
+        actions: Snippet<[{ nextHref: string | null; isLast: boolean }]>;
     }
 
     let {
@@ -147,7 +147,7 @@
         {/if}
 
         <div class="flex items-center justify-end gap-4 md:gap-8 flex-shrink-0 pt-4 border-t border-border/30">
-            {@render actions({ nextHref: nav.next })}
+            {@render actions({ nextHref: nav.next, isLast: nav.isLast })}
         </div>
     </div>
 {/snippet}
@@ -165,7 +165,7 @@
         {/if}
 
         <div class="flex items-center justify-end gap-4 md:gap-8 flex-shrink-0 pt-3 border-t border-border/30">
-            {@render actions({ nextHref: nav.next })}
+            {@render actions({ nextHref: nav.next, isLast: nav.isLast })}
         </div>
     </div>
 {/snippet}
@@ -210,7 +210,7 @@
 
         {#if nav.prev || nav.next}
             <div class="sm:hidden flex-shrink-0 border-t border-border/30">
-                <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} class="py-2" />
+                <LessonNavigation prev={nav.prev} next={nav.next} isLast={nav.isLast} {nextClass} class="py-2" />
             </div>
         {/if}
     </div>
@@ -239,7 +239,7 @@
 
         {#if nav.prev || nav.next}
             <div class="hidden sm:block pointer-events-none absolute inset-x-0 bottom-0 px-3 pb-3 z-20">
-                <LessonNavigation prev={nav.prev} next={nav.next} {nextClass} class="py-0" />
+                <LessonNavigation prev={nav.prev} next={nav.next} isLast={nav.isLast} compact {nextClass} class="py-0" />
             </div>
         {/if}
     </div>

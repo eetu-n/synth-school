@@ -5,11 +5,20 @@
     interface Props {
         prev?: string | null;
         next?: string | null;
+        isLast?: boolean;
+        compact?: boolean;
         nextClass?: string;
         class?: string;
     }
 
-    let { prev, next, nextClass, class: className = "py-4" }: Props = $props();
+    let {
+        prev,
+        next,
+        isLast = false,
+        compact = false,
+        nextClass,
+        class: className = "py-4"
+    }: Props = $props();
 </script>
 
 <div class="flex justify-between items-center {className}">
@@ -31,13 +40,22 @@
     {/if}
 
     {#if next}
-        <a
-            href={next}
-            class="pointer-events-auto p-2 text-text-primary hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors {nextClass}"
-            aria-label="Next Lesson"
-        >
-            <span class="w-6 h-6 block">{@html rightIcon}</span>
-        </a>
+        {#if isLast && !compact}
+            <a
+                href={next}
+                class="pointer-events-auto btn btn-primary hover:no-underline"
+            >
+                Finish Lesson
+            </a>
+        {:else}
+            <a
+                href={next}
+                class="pointer-events-auto p-2 text-text-primary hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors {nextClass}"
+                aria-label={isLast ? "Finish Lesson" : "Next Lesson"}
+            >
+                <span class="w-6 h-6 block">{@html rightIcon}</span>
+            </a>
+        {/if}
     {:else}
         <div
             class="pointer-events-auto p-2 text-text-secondary opacity-30 cursor-not-allowed"

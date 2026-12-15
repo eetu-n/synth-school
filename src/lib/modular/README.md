@@ -9,7 +9,7 @@ Interactive module graph and droopy patch cable system with drag-and-drop patchi
 - `plugInsertion.ts`: Pure port-local snap, rear-blocking hysteresis, and detent insertion math.
 - `cableGeometry.ts`: Unified plug pose, Bézier cable curve calculation, retraction animation, and `dt`-normalized 2D spring animation.
 - `rackController.svelte.ts`: Patch graph state, cable drag/snap/retract lifecycle, and pointer dispatch.
-- `rackViewport.svelte.ts`: Container measurements, responsive layout, per-phase horizontal scrolling on vertical layouts, panning, pointer capture, and scroll sync, owned by the controller.
+- `rackViewport.svelte.ts`: Container measurements, responsive layout, per-phase horizontal scrolling on vertical layouts, panning, pointer capture, and progress-aligned mobile scroll sync/climb animations, owned by the controller.
 - `insertionFeedback.svelte.ts`: Threshold-latched one-shot burst and chassis-kick state for insertion feedback, owned by the controller.
 - `moduleUnlockAnimation.ts`: Keyframe builders, timing constants, and mote generation for module unlock and kick animations.
 

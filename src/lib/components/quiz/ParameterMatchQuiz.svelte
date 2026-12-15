@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { untrack } from "svelte";
+    import { onDestroy, untrack } from "svelte";
     import CorrectBadgePop from "$lib/components/quiz/CorrectBadgePop.svelte";
     import Quiz from "$lib/components/quiz/Quiz.svelte";
     import {
@@ -7,7 +7,7 @@
         evaluateParameters,
         scaleParameterSpecs
     } from "$lib/quiz/matching";
-    import type { MatchEvaluation, ParameterMatchQuizProps } from "$lib/quiz/types";
+    import type { MatchEvaluation, ParameterMatchQuizProps, QuizAudioContext } from "$lib/quiz/types";
 
     let {
         question,
@@ -31,6 +31,10 @@
         onRoundChange
     }: ParameterMatchQuizProps = $props();
 
+    const CHECK_COOLDOWN_MS = 5000;
+    const INTERACTIVE_CONTROL_SELECTOR =
+        'button, input, select, textarea, label, [role="slider"], [role="button"], [role="switch"], [role="radio"], [role="checkbox"]';
+
     const targetCount = $derived(Math.max(1, Math.floor(questionCount)));
     const isStreakMode = $derived(Boolean(requireStreak && targetCount > 1));
 
@@ -40,6 +44,56 @@
     let evaluation = $state<MatchEvaluation | null>(null);
     let correctSeq = $state(0);
     let advanceSeq = $state(0);
+    let checkCooldown = $state(false);
+    let cooldownTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function clearCheckCooldown() {
+        if (cooldownTimer !== null) {
+            clearTimeout(cooldownTimer);
+            cooldownTimer = null;
+        }
+        checkCooldown = false;
+    }
+
+    function startCheckCooldown() {
+        clearCheckCooldown();
+        checkCooldown = true;
+        cooldownTimer = setTimeout(() => {
+            cooldownTimer = null;
+            checkCooldown = false;
+        }, CHECK_COOLDOWN_MS);
+    }
+
+    function handleControlInteraction(event: Event) {
+        if (!checkCooldown) return;
+        const target = event.target as Element | null;
+        if (!target?.closest(INTERACTIVE_CONTROL_SELECTOR)) return;
+        clearCheckCooldown();
+    }
+
+    function handleControlKeydown(event: KeyboardEvent) {
+        if (event.key === "Tab" || event.key === "Escape") return;
+        handleControlInteraction(event);
+    }
+
+    function trackControlInteraction(node: HTMLElement) {
+        node.addEventListener("pointerdown", handleControlInteraction, true);
+        node.addEventListener("wheel", handleControlInteraction, true);
+        node.addEventListener("keydown", handleControlKeydown, true);
+        node.addEventListener("input", handleControlInteraction, true);
+        node.addEventListener("change", handleControlInteraction, true);
+        return {
+            destroy() {
+                node.removeEventListener("pointerdown", handleControlInteraction, true);
+                node.removeEventListener("wheel", handleControlInteraction, true);
+                node.removeEventListener("keydown", handleControlKeydown, true);
+                node.removeEventListener("input", handleControlInteraction, true);
+                node.removeEventListener("change", handleControlInteraction, true);
+            }
+        };
+    }
+
+    onDestroy(clearCheckCooldown);
 
     const currentDifficulty = $derived(
         computeRoundDifficulty(
@@ -72,10 +126,13 @@
             correctSeq = 0;
             advanceSeq = 0;
             currentRound = 0;
+            clearCheckCooldown();
         });
     });
 
     function checkMatch() {
+        if (checkCooldown) return;
+        startCheckCooldown();
         const result = evaluateParameters(effectiveParameters, actuals);
         if (result.passed) {
             correctSeq += 1;
@@ -118,6 +175,7 @@
     }
 
     function addMoreQuestion() {
+        clearCheckCooldown();
         extraRounds += 1;
         advanceSeq += 1;
         evaluation = null;
@@ -172,7 +230,7 @@
     {/if}
 {/snippet}
 
-{#snippet renderActions({ nextHref }: { nextHref: string | null })}
+{#snippet renderActions({ nextHref, isLast }: { nextHref: string | null; isLast: boolean })}
     <div class="flex items-center gap-4">
         {#if evaluation?.passed && !hasMoreRounds && allowMoreQuestions}
             <button
@@ -189,17 +247,32 @@
                 href={nextHref}
                 class="inline-flex items-center justify-center px-8 md:px-12 py-3 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary-variant hover:shadow-xl hover:no-underline transition-all active:scale-95 text-base md:text-lg whitespace-nowrap"
             >
-                Continue Lesson
+                {isLast ? "Finish Lesson" : "Continue Lesson"}
             </a>
         {:else}
             <button
                 type="button"
                 onclick={checkMatch}
-                class="btn btn-primary px-12"
+                disabled={checkCooldown}
+                class="btn px-12"
+                class:btn-primary={!checkCooldown}
+                class:check-cooldown={checkCooldown}
             >
                 Check Match
             </button>
         {/if}
+    </div>
+{/snippet}
+
+{#snippet trackedExample(ctx: QuizAudioContext)}
+    <div class="w-full" use:trackControlInteraction>
+        {@render example?.(ctx)}
+    </div>
+{/snippet}
+
+{#snippet trackedControls(ctx: QuizAudioContext)}
+    <div class="flex-1 min-h-0 flex flex-col" use:trackControlInteraction>
+        {@render controls(ctx)}
     </div>
 {/snippet}
 
@@ -217,8 +290,17 @@
     {advanceSeq}
     {prev}
     {next}
-    leftExtra={example}
-    body={controls}
+    leftExtra={example ? trackedExample : undefined}
+    body={trackedControls}
     feedback={feedbackBlock}
     actions={renderActions}
 />
+
+<style>
+    .check-cooldown:disabled {
+        background-color: var(--color-base-300);
+        border-color: var(--color-border);
+        color: var(--color-text-secondary);
+        opacity: 0.7;
+    }
+</style>

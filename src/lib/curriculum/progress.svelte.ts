@@ -1,6 +1,6 @@
 import { browser } from "$app/environment";
 import { LESSON_ROUTES, QUIZ_PATHS } from "virtual:curriculum-manifest";
-import { CURRICULUM_MODULES, getModuleLessons } from "$lib/curriculum/lessons";
+import { CURRICULUM_MODULES, findModuleByPath, getModuleLessons } from "$lib/curriculum/lessons";
 import { normalizeLessonPath } from "$lib/curriculum/lessonNavigation";
 import type { PatchMap } from "$lib/modular/types";
 
@@ -12,6 +12,12 @@ interface StoredProgressV1 {
     visitedLessons: string[];
     completedQuizzes: string[];
     patches: PatchMap;
+    lastCompletedModuleId?: string | null;
+}
+
+export interface PendingModuleReveal {
+    fromModuleId: string | null;
+    toModuleId: string;
 }
 
 export interface ModuleProgress {
@@ -56,6 +62,8 @@ class StudentProgressState {
     visitedLessons = $state.raw<ReadonlySet<string>>(new Set());
     completedQuizzes = $state.raw<ReadonlySet<string>>(new Set());
     patches = $state.raw<PatchMap>({});
+    lastCompletedModuleId = $state<string | null>(null);
+    private pendingReveal: PendingModuleReveal | null = null;
     private initialized = false;
 
     completedModuleIds = $derived.by<ReadonlySet<string>>(() => {
@@ -96,6 +104,16 @@ class StudentProgressState {
             }
 
             this.patches = sanitizePatches(parsed.patches);
+
+            if (
+                typeof parsed.lastCompletedModuleId === "string" &&
+                MODULE_BY_ID.has(parsed.lastCompletedModuleId) &&
+                this.isModuleCompleted(parsed.lastCompletedModuleId)
+            ) {
+                this.lastCompletedModuleId = parsed.lastCompletedModuleId;
+            } else {
+                this.lastCompletedModuleId = null;
+            }
         } catch {
             // Ignore malformed storage or access restrictions
         }
@@ -108,7 +126,8 @@ class StudentProgressState {
             version: CURRENT_VERSION,
             visitedLessons: Array.from(this.visitedLessons),
             completedQuizzes: Array.from(this.completedQuizzes),
-            patches: this.patches
+            patches: this.patches,
+            lastCompletedModuleId: this.lastCompletedModuleId
         };
 
         try {
@@ -118,6 +137,32 @@ class StudentProgressState {
         }
     }
 
+    private getFocusCompletedModuleId(): string | null {
+        if (this.lastCompletedModuleId && this.isModuleCompleted(this.lastCompletedModuleId)) {
+            return this.lastCompletedModuleId;
+        }
+        let bestId: string | null = null;
+        let bestPhase = -Infinity;
+        for (const mod of CURRICULUM_MODULES) {
+            if (this.isModuleCompleted(mod.id) && mod.phase >= bestPhase) {
+                bestPhase = mod.phase;
+                bestId = mod.id;
+            }
+        }
+        return bestId;
+    }
+
+    private recordCompletionTransition(
+        moduleId: string | undefined,
+        wasCompleted: boolean,
+        prevAnchor: string | null
+    ): void {
+        if (!moduleId || wasCompleted || !this.isModuleCompleted(moduleId)) return;
+        const fromModuleId = this.pendingReveal ? this.pendingReveal.fromModuleId : prevAnchor;
+        this.lastCompletedModuleId = moduleId;
+        this.pendingReveal = { fromModuleId, toModuleId: moduleId };
+    }
+
     markLessonVisited(pathname: string): void {
         if (!browser) return;
         this.init();
@@ -125,9 +170,14 @@ class StudentProgressState {
         const path = normalizeLessonPath(pathname);
         if (!KNOWN_LESSON_PATHS.has(path) || this.visitedLessons.has(path)) return;
 
+        const mod = findModuleByPath(path);
+        const wasCompleted = mod ? this.isModuleCompleted(mod.id) : false;
+        const prevAnchor = this.getFocusCompletedModuleId();
+
         const next = new Set(this.visitedLessons);
         next.add(path);
         this.visitedLessons = next;
+        this.recordCompletionTransition(mod?.id, wasCompleted, prevAnchor);
         this.save();
     }
 
@@ -139,6 +189,10 @@ class StudentProgressState {
         const alreadyCompleted = this.completedQuizzes.has(path);
         const shouldRecordVisit = KNOWN_LESSON_PATHS.has(path) && !this.visitedLessons.has(path);
         if (alreadyCompleted && !shouldRecordVisit) return;
+
+        const mod = findModuleByPath(path);
+        const wasCompleted = mod ? this.isModuleCompleted(mod.id) : false;
+        const prevAnchor = this.getFocusCompletedModuleId();
 
         if (!alreadyCompleted) {
             const nextQuizzes = new Set(this.completedQuizzes);
@@ -152,7 +206,14 @@ class StudentProgressState {
             this.visitedLessons = nextVisited;
         }
 
+        this.recordCompletionTransition(mod?.id, wasCompleted, prevAnchor);
         this.save();
+    }
+
+    consumePendingReveal(): PendingModuleReveal | null {
+        const reveal = this.pendingReveal;
+        this.pendingReveal = null;
+        return reveal;
     }
 
     isLessonVisited(pathname: string): boolean {
@@ -218,6 +279,8 @@ class StudentProgressState {
         this.visitedLessons = new Set();
         this.completedQuizzes = new Set();
         this.patches = {};
+        this.lastCompletedModuleId = null;
+        this.pendingReveal = null;
         if (!browser) return;
 
         try {

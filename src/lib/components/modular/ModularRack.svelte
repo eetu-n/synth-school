@@ -25,6 +25,7 @@
   } = $props();
 
   const devMode = getDevMode();
+  studentProgress.init();
   const activePatches = $derived(patches ?? studentProgress.patches);
   let hasLoaded = $state(false);
 
@@ -44,11 +45,25 @@
   onDestroy(() => controller.destroy());
 
   $effect(() => {
-    controller.viewport.syncMobileScroll();
-  });
-
-  $effect(() => {
-    if (!hasLoaded && controller.viewport.isReady) {
+    const ready = controller.viewport.isReady;
+    const axis = controller.viewport.axis;
+    const el = controller.viewport.containerEl;
+    untrack(() => {
+      if (axis !== 'y') {
+        controller.viewport.resetMobileScroll(
+          ready ? () => studentProgress.consumePendingReveal() : undefined
+        );
+        return;
+      }
+      if (ready && el) {
+        controller.viewport.syncMobileScroll({
+          completedIds: studentProgress.completedModuleIds,
+          lastCompletedId: studentProgress.lastCompletedModuleId,
+          consumeReveal: () => studentProgress.consumePendingReveal()
+        });
+      }
+    });
+    if (!hasLoaded && ready) {
       hasLoaded = true;
     }
   });
@@ -68,14 +83,15 @@
   }
 </script>
 
-<div class="relative w-full h-full min-h-[500px] flex-grow">
+<div class="relative w-full h-full min-h-0 overflow-hidden flex-grow">
   <div
     bind:this={controller.viewport.containerEl}
     bind:clientWidth={controller.viewport.containerWidth}
     bind:clientHeight={controller.viewport.containerHeight}
     data-pan-target
     class="modular-rack relative w-full h-full select-none"
-    class:invisible={!hasLoaded}
+    class:opacity-0={!hasLoaded}
+    class:pointer-events-none={!hasLoaded}
     class:overflow-x-auto={controller.viewport.axis === 'x'}
     class:overflow-x-hidden={controller.viewport.axis === 'y'}
     class:overflow-y-hidden={controller.viewport.axis === 'x'}
@@ -84,6 +100,7 @@
     class:cursor-grabbing={controller.viewport.isPanning || controller.viewport.isPhaseScrolling}
     class:touch-pan-y={controller.viewport.axis === 'y'}
     onwheel={(e) => controller.viewport.handleWheel(e)}
+    ontouchstart={() => controller.viewport.cancelScrollAnimation()}
     onpointerdown={(e) => controller.handleContainerPointerDown(e)}
     onpointermove={(e) => controller.handlePointerMove(e)}
     onpointerup={(e) => controller.handlePointerUp(e)}
