@@ -3,7 +3,7 @@
     import CorrectBadgePop from "$lib/components/quiz/CorrectBadgePop.svelte";
     import Quiz from "$lib/components/quiz/Quiz.svelte";
     import QuizRoundSlide from "$lib/components/quiz/QuizRoundSlide.svelte";
-    import { optionLabel, shuffleItems } from "$lib/quiz/matching";
+    import { computeRoundDifficulty, optionLabel, shuffleItems } from "$lib/quiz/matching";
     import type {
         GeneratedRound,
         MultipleChoiceOption,
@@ -42,6 +42,7 @@
         questionCount = 1,
         requireStreak = false,
         allowMoreQuestions = false,
+        progressiveDifficulty = true,
         optionView,
         extra,
         children,
@@ -97,6 +98,7 @@
         const gen = generateRound;
         const count = targetCount;
         const streakMode = isStreakMode;
+        const progressive = progressiveDifficulty;
         if (!gen) {
             untrack(() => {
                 generatedRounds = [];
@@ -107,7 +109,7 @@
         untrack(() => {
             const initialCount = streakMode ? 1 : count;
             generatedRounds = Array.from({ length: initialCount }, (_, i) =>
-                normalizeGeneratedRound(gen(i))
+                normalizeGeneratedRound(gen(i, computeRoundDifficulty(i, count, progressive)))
             );
             streak = 0;
             generation += 1;
@@ -215,7 +217,11 @@
 
     function appendGeneratedRound() {
         if (!generateRound) return;
-        const nextRoundData = normalizeGeneratedRound(generateRound(generatedRounds.length));
+        const step = isStreakMode ? streak : generatedRounds.length;
+        const difficulty = computeRoundDifficulty(step, targetCount, progressiveDifficulty);
+        const nextRoundData = normalizeGeneratedRound(
+            generateRound(generatedRounds.length, difficulty)
+        );
         generatedRounds = [...generatedRounds, nextRoundData];
         currentRound = generatedRounds.length - 1;
     }

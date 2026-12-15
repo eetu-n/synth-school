@@ -123,3 +123,52 @@ export function evaluateParameters(
         results
     };
 }
+
+/**
+ * Computes normalized round difficulty in `[0, 1]`, or `undefined` when progressive
+ * difficulty is disabled or a single-question round runs at step `0`.
+ */
+export function computeRoundDifficulty(
+    step: number,
+    totalSteps: number,
+    enabled: boolean
+): number | undefined {
+    if (!enabled) return undefined;
+    if (totalSteps <= 1) {
+        return step > 0 ? Math.min(1, step / 3) : undefined;
+    }
+    return Math.max(0, Math.min(1, step / (totalSteps - 1)));
+}
+
+/**
+ * Maps `[0, 1]` difficulty to a tolerance multiplier (`1.5x` easiest to `0.6x` hardest).
+ */
+export function difficultyToleranceScale(difficulty: number | undefined): number {
+    if (difficulty === undefined) return 1;
+    const d = Math.max(0, Math.min(1, difficulty));
+    return 1.5 * Math.pow(0.6 / 1.5, d);
+}
+
+/**
+ * Scales numeric, non-exact parameter tolerances by `difficultyToleranceScale(difficulty)`.
+ */
+export function scaleParameterSpecs(
+    specs: readonly ParameterSpec<any>[],
+    difficulty: number | undefined
+): ParameterSpec<any>[] {
+    const scale = difficultyToleranceScale(difficulty);
+    if (scale === 1) return [...specs];
+
+    return specs.map((spec) => {
+        if (typeof spec.target !== "number" || spec.match || spec.mode === "exact") {
+            return spec;
+        }
+        const mode = spec.mode ?? "absolute";
+        const baseTolerance =
+            spec.tolerance ?? (mode === "relative" ? 0.1 : mode === "semitones" ? 0.5 : 0);
+        return {
+            ...spec,
+            tolerance: baseTolerance * scale
+        };
+    });
+}

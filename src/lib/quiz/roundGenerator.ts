@@ -134,10 +134,44 @@ function intervalCapacity(start: number, end: number, gap: number, maxNeeded: nu
     return Math.min(maxNeeded, Math.floor((end - start) / gap) + 1);
 }
 
+function resolveDifficultyGaps(
+    baseGap: number,
+    span: number,
+    difficulty: number
+): { minGap: number; maxGap: number } {
+    const refGap = baseGap > 0 ? baseGap : span * 0.14;
+    const d = Math.max(0, Math.min(1, difficulty));
+    const minGap = refGap * 2.0 * Math.pow(0.45 / 2.0, d);
+    const maxGap = d <= 0 ? span : refGap * 5.5 * Math.pow(0.85 / 5.5, d);
+    return { minGap, maxGap: Math.max(minGap, maxGap) };
+}
+
+function sampleSideOutward(
+    anchor: number,
+    limit: number,
+    direction: -1 | 1,
+    count: number,
+    minGap: number,
+    maxGap: number
+): number[] {
+    if (count <= 0) return [];
+    const sideSpan = Math.max(0, direction === 1 ? limit - anchor : anchor - limit);
+    const sideMax = Math.max(minGap, Math.min(maxGap, sideSpan / count));
+    const values: number[] = [];
+    let cursor = anchor;
+    for (let i = 0; i < count; i++) {
+        const gap = minGap + Math.random() * (sideMax - minGap);
+        cursor = direction === 1 ? Math.min(limit, cursor + gap) : Math.max(limit, cursor - gap);
+        values.push(cursor);
+    }
+    return values;
+}
+
 function sampleSeparatedNumeric(
     spec: NumericParamSpec,
     count: number,
-    target?: number
+    target?: number,
+    difficulty?: number
 ): { values: number[]; targetIndex?: number } {
     // Work in log space when scale is "log" so minSeparation acts as a constant multiplicative ratio.
     const useLog = spec.scale === "log" && spec.min > 0 && spec.max > 0;
@@ -146,13 +180,38 @@ function sampleSeparatedNumeric(
 
     const lo = toSpace(spec.min);
     const hi = toSpace(spec.max);
+    const span = Math.max(0, hi - lo);
     const d = useLog
         ? spec.minSeparation && spec.minSeparation > 1
             ? Math.log(spec.minSeparation)
             : 0
         : Math.max(0, spec.minSeparation ?? 0);
+    const diffGaps =
+        difficulty !== undefined ? resolveDifficultyGaps(d, span, difficulty) : null;
 
     if (target === undefined) {
+        if (diffGaps && count >= 2 && span > 0) {
+            const maxPerGap = span / (count - 1);
+            const effMin = Math.min(diffGaps.minGap, maxPerGap);
+            const effMax = Math.max(effMin, Math.min(diffGaps.maxGap, maxPerGap));
+            const gaps = Array.from(
+                { length: count - 1 },
+                () => effMin + Math.random() * (effMax - effMin)
+            );
+            const totalWidth = gaps.reduce((sum, g) => sum + g, 0);
+            let pos = lo + Math.random() * Math.max(0, span - totalWidth);
+            const transformed: number[] = [pos];
+            for (const g of gaps) {
+                pos += g;
+                transformed.push(pos);
+            }
+            const raw = transformed.map(fromSpace);
+            const rounded = raw.map((v) => roundToStep(v, spec.step, spec.min, spec.max));
+            return {
+                values: ensureDistinctStepped(rounded, raw, spec.step, spec.min, spec.max)
+            };
+        }
+
         const raw = sampleSeparatedInTransformedRange(lo, hi, count, d).map(fromSpace);
         const rounded = raw.map((v) => roundToStep(v, spec.step, spec.min, spec.max));
         return {
@@ -179,7 +238,7 @@ function sampleSeparatedNumeric(
         intervalCapacity(lo, Math.min(hi, targetT - gap), gap, distractorCount) +
         intervalCapacity(Math.max(lo, targetT + gap), hi, gap, distractorCount);
 
-    let effD = d;
+    let effD = diffGaps ? diffGaps.minGap : d;
     if (totalCapacity(effD) < distractorCount) {
         let low = 0;
         let high = effD;
@@ -205,8 +264,12 @@ function sampleSeparatedNumeric(
     const nLeft = minLeft + Math.floor(Math.random() * (maxLeft - minLeft + 1));
     const nRight = distractorCount - nLeft;
 
-    const leftRaw = sampleSeparatedInTransformedRange(lo, leftEnd, nLeft, effD);
-    const rightRaw = sampleSeparatedInTransformedRange(rightStart, hi, nRight, effD);
+    const leftRaw = diffGaps
+        ? sampleSideOutward(targetT, lo, -1, nLeft, effD, diffGaps.maxGap)
+        : sampleSeparatedInTransformedRange(lo, leftEnd, nLeft, effD);
+    const rightRaw = diffGaps
+        ? sampleSideOutward(targetT, hi, 1, nRight, effD, diffGaps.maxGap)
+        : sampleSeparatedInTransformedRange(rightStart, hi, nRight, effD);
 
     const distractors = [...leftRaw, ...rightRaw].map((t) => {
         const rawVal = fromSpace(t);
@@ -223,7 +286,8 @@ function sampleSeparatedNumeric(
 function sampleComparedValues<V>(
     spec: ParamSpec<V>,
     goal: "lowest" | "highest" | { target: V },
-    count: number
+    count: number,
+    difficulty?: number
 ): { values: V[]; correctIndex: number } {
     if (isDiscreteSpec(spec)) {
         const uniqueValues = Array.from(new Set(spec.values));
@@ -249,12 +313,12 @@ function sampleComparedValues<V>(
     }
 
     if (typeof goal === "object") {
-        const result = sampleSeparatedNumeric(spec, count, goal.target as number);
+        const result = sampleSeparatedNumeric(spec, count, goal.target as number, difficulty);
         return { values: result.values as V[], correctIndex: 0 };
     }
 
     // Numeric samples without a target are returned sorted ascending.
-    const result = sampleSeparatedNumeric(spec, count);
+    const result = sampleSeparatedNumeric(spec, count, undefined, difficulty);
     return {
         values: result.values as V[],
         correctIndex: goal === "lowest" ? 0 : result.values.length - 1
@@ -283,7 +347,7 @@ export function createComparisonRoundGenerator<T extends object>(
     const independentSet = new Set<keyof T>(spec.independent ?? []);
     const optionCount = Math.max(2, Math.floor(spec.optionCount ?? 2));
 
-    return (roundIndex: number): MultipleChoiceOption<T>[] => {
+    return (roundIndex: number, difficulty?: number): MultipleChoiceOption<T>[] => {
         const base: T = { ...config.defaults, ...spec.fixed };
 
         for (const key of sharedSet) {
@@ -295,7 +359,8 @@ export function createComparisonRoundGenerator<T extends object>(
         const { values, correctIndex } = sampleComparedValues(
             resolvedRanges[spec.compare],
             spec.goal,
-            optionCount
+            optionCount,
+            difficulty
         );
 
         return values.map((val, i) => {
@@ -314,4 +379,26 @@ export function createComparisonRoundGenerator<T extends object>(
             };
         });
     };
+}
+
+/**
+ * Samples a single target parameter object by varying `vary` keys within resolved `ranges`
+ * while holding any explicitly specified `options.fixed` keys constant.
+ */
+export function sampleParameterTarget<T extends object>(
+    defaults: T,
+    ranges: ParamSpecMap<T>,
+    vary: readonly (keyof T)[],
+    options?: {
+        fixed?: Partial<T>;
+        overrides?: { [K in keyof T]?: ParamSpecOverride<T[K]> };
+    }
+): T {
+    const result: T = { ...defaults, ...options?.fixed };
+    for (const key of vary) {
+        if (options?.fixed && options.fixed[key] !== undefined) continue;
+        const spec = resolveParamSpec(ranges[key], options?.overrides?.[key]);
+        result[key] = sampleSingleValue(spec);
+    }
+    return result;
 }

@@ -14,9 +14,14 @@
     outputNode = null,
     filterNode = $bindable<CascadingFilterNode | null>(null),
     lineData = $bindable<{ f: number; value: number }[]>(),
+    enableType = true,
     enableCutoff = false,
     enableResonance = false,
     enableSlope = false,
+    type = $bindable<FilterType>("lowpass"),
+    cutoff = $bindable(500),
+    q = $bindable(1),
+    slope = $bindable(1),
     showBands = false,
     bandRegions = $bindable<BandRegion[]>([]),
     sequencer = null,
@@ -27,9 +32,14 @@
     outputNode?: RoutedAudioNode | null;
     filterNode?: CascadingFilterNode | null;
     lineData?: { f: number; value: number }[];
+    enableType?: boolean;
     enableCutoff?: boolean;
     enableResonance?: boolean;
     enableSlope?: boolean;
+    type?: FilterType;
+    cutoff?: number;
+    q?: number;
+    slope?: number;
     showBands?: boolean;
     bandRegions?: BandRegion[];
     sequencer?: Sequencer | null;
@@ -38,11 +48,7 @@
   } = $props();
 
   // — UI state —
-  let cutoffFreq = $state(500);
   let cutoffOffsetOctaves = $state(0);
-  let qValue = $state(1);
-  let filtSelect = $state<FilterType>("lowpass");
-  let slopeSelect = $state(1); // 1 = 12dB, 2 = 24dB, 4 = 48dB
   let scheduleVersion = $state(0);
 
   const MIN_CUTOFF = 20;
@@ -53,11 +59,11 @@
   const effectiveBaseCutoff = $derived(
     midiFollow
       ? MIDI_FOLLOW_REF_HZ * Math.pow(2, cutoffOffsetOctaves)
-      : cutoffFreq
+      : cutoff
   );
 
   const audio = useAudioNode(
-    (ctx) => new CascadingFilterNode("filterDemo", ctx, slopeSelect),
+    (ctx) => new CascadingFilterNode("filterDemo", ctx, slope),
     {
       inputNode: () => inputNode,
       outputNode: () => outputNode,
@@ -87,21 +93,21 @@
     const filter = audio.current;
     if (!filter) {
       bandRegions = showBands
-        ? FilterResponseAnalyzer.getBandRegions(filtSelect, effectiveBaseCutoff, qValue, slopeSelect)
+        ? FilterResponseAnalyzer.getBandRegions(type, effectiveBaseCutoff, q, slope)
         : [];
       return;
     }
     filter.setParams({
       cutoff: effectiveBaseCutoff,
-      q: qValue,
-      type: filtSelect,
-      slope: slopeSelect,
+      q,
+      type,
+      slope,
       midiFollow,
       midiFollowRef: MIDI_FOLLOW_REF,
     });
     lineData = filter.getLineData();
     bandRegions = showBands
-      ? FilterResponseAnalyzer.getBandRegions(filtSelect, filter.getEffectiveCutoff(), qValue, slopeSelect)
+      ? FilterResponseAnalyzer.getBandRegions(type, filter.getEffectiveCutoff(), q, slope)
       : [];
   });
 
@@ -122,7 +128,7 @@
         lastCutoff = currentCutoff;
         lineData = filter.getLineData();
         if (showBands) {
-          bandRegions = FilterResponseAnalyzer.getBandRegions(filtSelect, currentCutoff, qValue, slopeSelect);
+          bandRegions = FilterResponseAnalyzer.getBandRegions(type, currentCutoff, q, slope);
         }
       }
       if (following) {
@@ -136,15 +142,17 @@
 
 <div class="flex flex-col gap-6 p-4">
   <div class="flex flex-col md:flex-row gap-8 items-center justify-center p-4 bg-base-200/50 rounded-xl">
-    <Radio
-      label="Filter Type"
-      options={[
-        { label: "Lowpass",  value: "lowpass"  satisfies FilterType },
-        { label: "Highpass", value: "highpass" satisfies FilterType },
-        { label: "Bandpass", value: "bandpass" satisfies FilterType },
-      ]}
-      bind:value={filtSelect}
-    />
+    {#if enableType}
+      <Radio
+        label="Filter Type"
+        options={[
+          { label: "Lowpass",  value: "lowpass"  satisfies FilterType },
+          { label: "Highpass", value: "highpass" satisfies FilterType },
+          { label: "Bandpass", value: "bandpass" satisfies FilterType },
+        ]}
+        bind:value={type}
+      />
+    {/if}
 
     {#if enableSlope}
       <Radio
@@ -154,14 +162,12 @@
           { label: "24dB/oct", value: 2 },
           { label: "48dB/oct", value: 4 },
         ]}
-        bind:value={slopeSelect}
+        bind:value={slope}
       />
     {/if}
 
     {#if enableMidiFollow}
-      <Toggle bind:checked={midiFollow} colored={true} verticalLayout={true}>
-        <span class="text-sm font-medium">MIDI Follow</span>
-      </Toggle>
+      <Toggle bind:checked={midiFollow} colored={true} verticalLayout={true} label="MIDI Follow" />
     {/if}
 
     <!-- TODO: change to an h-slider that corresponds to the spectrograph -->
@@ -181,7 +187,7 @@
           />
         {:else}
           <Knob
-            bind:value={cutoffFreq}
+            bind:value={cutoff}
             min={MIN_CUTOFF}
             max={20000}
             step={1}
@@ -195,7 +201,7 @@
       {/if}
       {#if enableResonance}
         <Knob
-          bind:value={qValue}
+          bind:value={q}
           min={0.1}
           max={20}
           step={0.1}

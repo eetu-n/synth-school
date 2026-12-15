@@ -69,9 +69,10 @@ export interface GeneratedRound<T = unknown> {
     options: MultipleChoiceOption<T>[];
 }
 
-/** Factory invoked with 0-based `roundIndex` to produce options (and optional question) for a round. */
+/** Factory invoked with 0-based `roundIndex` and optional `[0, 1]` difficulty to produce options (and optional question) for a round. */
 export type RoundGenerator<T = unknown> = (
-    roundIndex: number
+    roundIndex: number,
+    difficulty?: number
 ) => MultipleChoiceOption<T>[] | GeneratedRound<T>;
 
 /** Sampling bounds and spacing constraints for a numeric parameter. */
@@ -145,6 +146,8 @@ export interface MultipleChoiceProps<T = unknown> {
     requireStreak?: boolean;
     /** Shows a "More Questions" action after passing so learners can append extra generated rounds without revoking `passed`. */
     allowMoreQuestions?: boolean;
+    /** Ramps comparison/matching difficulty across rounds (`true` by default). */
+    progressiveDifficulty?: boolean;
     optionView?: Snippet<[OptionViewContext<T>]>;
     extra?: Snippet<[MultipleChoiceBodyContext]>;
     /** Headless snippet rendered inside the quiz audio context without a layout wrapper. */
@@ -219,9 +222,14 @@ export interface ParameterMatchQuizProps {
     question: QuizQuestionContent;
     parameters: readonly ParameterSpec<any>[];
     actuals: Record<string, unknown>;
-    example: Snippet<[QuizAudioContext]>;
+    example?: Snippet<[QuizAudioContext]>;
     controls: Snippet<[QuizAudioContext]>;
     showDirectionHints?: boolean;
+    questionCount?: number;
+    requireStreak?: boolean;
+    allowMoreQuestions?: boolean;
+    progressiveDifficulty?: boolean;
+    currentRound?: number;
     layout?: QuizLayout;
     audioMode?: QuizAudioMode;
     audioOverlay?: QuizAudioOverlayMode;
@@ -229,4 +237,5 @@ export interface ParameterMatchQuizProps {
     next?: string | null;
     onCorrect?: () => void;
     onIncorrect?: (evaluation: MatchEvaluation) => void;
+    onRoundChange?: (roundIndex: number, difficulty?: number) => void;
 }
