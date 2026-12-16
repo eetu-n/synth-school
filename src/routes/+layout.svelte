@@ -68,7 +68,7 @@
 
 <div class="flex flex-col h-full w-full relative">
     <header 
-        class="flex-shrink-0 relative bg-[#1d2b3c] text-white border-b border-white/10 shadow-md z-10 transition-all duration-300 ease-in-out overflow-hidden"
+        class="flex-shrink-0 relative bg-header text-white border-b border-white/10 shadow-md z-10 transition-all duration-300 ease-in-out overflow-hidden"
         class:h-16={headerExpanded}
         class:h-0={!headerExpanded}
         class:border-b-0={!headerExpanded}
@@ -110,7 +110,7 @@
     </header>
 
     <button 
-        class="absolute right-2 bg-[#1d2b3c] text-white border border-white/10 border-t-0 rounded-bl-md rounded-br-md cursor-pointer p-0 px-3 z-[101] transition-all duration-300 ease-in-out h-auto min-h-0"
+        class="absolute right-2 bg-header text-white border border-white/10 border-t-0 rounded-bl-md rounded-br-md cursor-pointer p-0 px-3 z-[101] transition-all duration-300 ease-in-out h-auto min-h-0"
         class:top-16={headerExpanded}
         class:top-0={!headerExpanded}
         onclick={() => headerExpanded = !headerExpanded}

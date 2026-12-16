@@ -22,10 +22,10 @@ const DEFAULT_COLORS: ThemeColors = {
     textPrimary: '#f1f5f9',
     textSecondary: '#94a3b8',
     signalActual: '#fb923c',
-    signalAliased: '#60a5fa',
-    passband: 'rgba(45, 212, 191, 0.8)',
+    signalAliased: '#a78bfa',
+    passband: 'rgba(74, 222, 128, 0.8)',
     stopband: 'rgba(248, 113, 113, 0.8)',
-    transitionband: 'rgba(250, 204, 21, 0.8)',
+    transitionband: 'rgba(251, 191, 36, 0.8)',
 };
 
 function readCssVar(style: CSSStyleDeclaration, name: string): string {

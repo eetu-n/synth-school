@@ -22,7 +22,7 @@
             transition:fade={{ duration: 200 }}
             class="absolute inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[3px]"
         >
-            <div class="bg-[#1d2b3c] p-8 rounded-2xl border border-white/10 shadow-2xl text-center max-w-xs transform transition-all duration-300 animate-in fade-in zoom-in-95 duration-300">
+            <div class="bg-header p-8 rounded-2xl border border-white/10 shadow-2xl text-center max-w-xs transform transition-all duration-300 animate-in fade-in zoom-in-95 duration-300">
                 <div class="mb-6 flex justify-center">
                     <div class="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center animate-pulse border border-primary/30">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-primary fill-current" viewBox="0 0 24 24">
