@@ -1,6 +1,7 @@
 import { browser } from '$app/environment';
 
 export const COLOR_THEMES = [
+    { id: 'default', label: 'default' },
     { id: '808', label: '808' },
     //{ id: 'minimoog', label: 'MiniD' },
     { id: 'juno-106', label: 'juno' },
@@ -17,8 +18,11 @@ export const COLOR_THEMES = [
 ] as const;
 export type ColorThemeId = (typeof COLOR_THEMES)[number]['id'];
 
-const DEFAULT_COLOR_THEME: ColorThemeId = '808';
+const DEFAULT_COLOR_THEME: ColorThemeId = 'default';
 const VALID_COLOR_THEMES = new Set<string>(COLOR_THEMES.map((t) => t.id));
+const UNLOCK_STORAGE_KEY = 'theme-selector-unlocked';
+const UNLOCK_TAP_COUNT = 4;
+const UNLOCK_WINDOW_MS = 1500;
 
 export interface ThemeColors {
     surface: string;
@@ -35,17 +39,17 @@ export interface ThemeColors {
 }
 
 const DEFAULT_COLORS: ThemeColors = {
-    surface: '#23211e',
-    grid: '#524d46',
-    primary: '#ef4136',
-    secondary: '#f5c42e',
-    textPrimary: '#f2efe9',
-    textSecondary: '#a39b90',
-    signalActual: '#f5c42e',
-    signalAliased: '#ff7a1a',
+    surface: '#1e293b',
+    grid: '#475569',
+    primary: '#2ec4a6',
+    secondary: '#df6b3b',
+    textPrimary: '#f1f5f9',
+    textSecondary: '#94a3b8',
+    signalActual: '#df6b3b',
+    signalAliased: '#d07eb0',
     passband: 'rgba(74, 222, 128, 0.8)',
-    stopband: 'rgba(239, 65, 54, 0.8)',
-    transitionband: 'rgba(245, 196, 46, 0.8)',
+    stopband: 'rgba(248, 113, 113, 0.8)',
+    transitionband: 'rgba(251, 191, 36, 0.8)',
 };
 
 function readCssVar(style: CSSStyleDeclaration, name: string): string {
@@ -77,19 +81,30 @@ function readThemeColors(): ThemeColors {
 class ThemeState {
     darkMode = $state(true);
     colorTheme = $state<ColorThemeId>(DEFAULT_COLOR_THEME);
+    selectorUnlocked = $state(false);
     colors = $state.raw<ThemeColors>(DEFAULT_COLORS);
     private initialized = false;
+    private toggleTimestamps: number[] = [];
 
     init(): void {
         if (!browser || this.initialized) return;
         this.initialized = true;
 
-        let candidate = document.documentElement.dataset.theme;
-        if (!candidate) {
-            try {
-                candidate = localStorage.getItem('color-theme') ?? undefined;
-            } catch {
-                // Ignore storage restrictions
+        try {
+            this.selectorUnlocked = localStorage.getItem(UNLOCK_STORAGE_KEY) === '1';
+        } catch {
+            this.selectorUnlocked = false;
+        }
+
+        let candidate: string | undefined;
+        if (this.selectorUnlocked) {
+            candidate = document.documentElement.dataset.theme;
+            if (!candidate) {
+                try {
+                    candidate = localStorage.getItem('color-theme') ?? undefined;
+                } catch {
+                    // Ignore storage restrictions
+                }
             }
         }
         this.colorTheme =
@@ -118,6 +133,20 @@ class ThemeState {
 
     toggle(): void {
         this.setDarkMode(!this.darkMode);
+        if (!browser || this.selectorUnlocked) return;
+
+        const now = Date.now();
+        this.toggleTimestamps = this.toggleTimestamps.filter((t) => now - t <= UNLOCK_WINDOW_MS);
+        this.toggleTimestamps.push(now);
+        if (this.toggleTimestamps.length >= UNLOCK_TAP_COUNT) {
+            this.toggleTimestamps = [];
+            this.selectorUnlocked = true;
+            try {
+                localStorage.setItem(UNLOCK_STORAGE_KEY, '1');
+            } catch {
+                // Ignore storage restrictions
+            }
+        }
     }
 
     setDarkMode(dark: boolean): void {

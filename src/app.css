@@ -17,9 +17,9 @@
     --palette-slate-900: #0f172a;
 
     /* Default Palette: Chromatic Hues (Light) */
-    --palette-primary: #1fb0a8;
-    --palette-secondary: #e87953;
-    --palette-accent: #8b5cf6;
+    --palette-primary: #1f9a82;
+    --palette-secondary: #c45127;
+    --palette-accent: #3d95c7;
     --palette-warm: #f59e0b;
     --palette-success: #22c55e;
     --palette-danger: #ef4444;
@@ -35,9 +35,9 @@
 
   :root.dark {
     /* Default Palette: Chromatic Hues (Dark) */
-    --palette-primary: #2dd4bf;
-    --palette-secondary: #fb923c;
-    --palette-accent: #a78bfa;
+    --palette-primary: #2ec4a6;
+    --palette-secondary: #df6b3b;
+    --palette-accent: #5984c5;
     --palette-warm: #fbbf24;
     --palette-success: #4ade80;
     --palette-danger: #f87171;

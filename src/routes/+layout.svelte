@@ -91,10 +91,12 @@
                     {#if dev}
                         <DevUnlockToggle />
                     {/if}
-                    <ThemeSelector />
+                    {#if themeState.selectorUnlocked}
+                        <ThemeSelector />
+                    {/if}
                     <button 
                         onclick={() => themeState.toggle()}
-                        class="p-2 rounded-full transition-colors duration-200 bg-transparent text-gray-300 hover:bg-white/10"
+                        class="touch-manipulation p-2 rounded-full transition-colors duration-200 bg-transparent text-gray-300 hover:bg-white/10"
                         aria-label="Toggle dark mode"
                     >
                         <div class="w-5 h-5 fill-current text-white">

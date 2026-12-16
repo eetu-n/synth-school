@@ -13,7 +13,8 @@
             } else {
                 document.documentElement.classList.remove('dark');
             }
-            const colorTheme = localStorage.getItem('color-theme') || '808';
+            const selectorUnlocked = localStorage.getItem('theme-selector-unlocked') === '1';
+            const colorTheme = selectorUnlocked ? (localStorage.getItem('color-theme') || 'default') : 'default';
             document.documentElement.dataset.theme = colorTheme;
         </script>
     </head>
