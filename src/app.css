@@ -4,7 +4,7 @@
   :root {
     transition: background-color 0.3s ease, color 0.3s ease;
 
-    /* Palette: Neutrals (Slate) */
+    /* Default Palette: Neutrals (Slate) */
     --palette-white: #ffffff;
     --palette-slate-100: #f1f5f9;
     --palette-slate-200: #e2e8f0;
@@ -16,7 +16,7 @@
     --palette-slate-800: #1e293b;
     --palette-slate-900: #0f172a;
 
-    /* Palette: Chromatic Hues (Light) */
+    /* Default Palette: Chromatic Hues (Light) */
     --palette-primary: #1fb0a8;
     --palette-secondary: #e87953;
     --palette-accent: #8b5cf6;
@@ -24,7 +24,7 @@
     --palette-success: #22c55e;
     --palette-danger: #ef4444;
 
-    /* Palette: Surface & Text Roles (Light) */
+    /* Surface & Text Roles (Light) */
     --palette-bg: var(--palette-slate-100);
     --palette-surface: var(--palette-white);
     --palette-border: var(--palette-slate-200);
@@ -34,7 +34,7 @@
   }
 
   :root.dark {
-    /* Palette: Chromatic Hues (Dark) */
+    /* Default Palette: Chromatic Hues (Dark) */
     --palette-primary: #2dd4bf;
     --palette-secondary: #fb923c;
     --palette-accent: #a78bfa;
@@ -42,7 +42,7 @@
     --palette-success: #4ade80;
     --palette-danger: #f87171;
 
-    /* Palette: Surface & Text Roles (Dark) */
+    /* Surface & Text Roles (Dark) */
     --palette-bg: var(--palette-slate-900);
     --palette-surface: var(--palette-slate-800);
     --palette-border: var(--palette-slate-700);
@@ -59,6 +59,308 @@
     --color-led-off-from: var(--palette-slate-700);
     --color-led-off-mid: var(--palette-slate-800);
     --color-led-off-to: var(--palette-slate-900);
+  }
+
+  /* Theme: TR-808 */
+  :root[data-theme="808"] {
+    --palette-slate-100: #f2efe9;
+    --palette-slate-200: #e3ded5;
+    --palette-slate-300: #cac3b8;
+    --palette-slate-400: #a39b90;
+    --palette-slate-500: #6e675e;
+    --palette-slate-600: #524d46;
+    --palette-slate-700: #3a3631;
+    --palette-slate-800: #23211e;
+    --palette-slate-900: #161513;
+
+    --palette-primary: #c28508;
+    --palette-secondary: #d93426;
+    --palette-accent: #e86a17;
+    --palette-warm: var(--palette-secondary);
+    --palette-danger: var(--palette-primary);
+  }
+
+  :root[data-theme="808"].dark {
+    --palette-primary: #f5c42e;
+    --palette-secondary: #ef4136;
+    --palette-accent: #ff7a1a;
+  }
+
+    /* Theme: Minimoog Model D (Walnut, brushed black, cream/red rockers) */
+  :root[data-theme="minimoog"] {
+    --palette-slate-100: #f6f1ea;
+    --palette-slate-200: #e8dfd3;
+    --palette-slate-300: #d3c4b2;
+    --palette-slate-400: #ad9a84;
+    --palette-slate-500: #786652;
+    --palette-slate-600: #594a3a;
+    --palette-slate-700: #3d3126;
+    --palette-slate-800: #261e17;
+    --palette-slate-900: #17120e;
+
+    --palette-primary: #1d4ed8;
+    --palette-secondary: #b91c1c;
+    --palette-accent: #b45309;
+  }
+
+  :root[data-theme="minimoog"].dark {
+    --palette-primary: #60a5fa;
+    --palette-secondary: #ef4444;
+    --palette-accent: #f59e0b;
+  }
+
+  /* Theme: Roland Juno-106 (Blue-slate chassis, coral red, cobalt blue, cream-yellow) */
+  :root[data-theme="juno-106"] {
+    --palette-slate-100: #eef2f6;
+    --palette-slate-200: #dce3ec;
+    --palette-slate-300: #c1ccd9;
+    --palette-slate-400: #8e9fb3;
+    --palette-slate-500: #5c6d82;
+    --palette-slate-600: #425063;
+    --palette-slate-700: #2d3847;
+    --palette-slate-800: #1d2530;
+    --palette-slate-900: #12171f;
+
+    --palette-primary: #1d5bbf;
+    --palette-secondary: #d93829;
+    --palette-accent: #d98218;
+  }
+
+  :root[data-theme="juno-106"].dark {
+    --palette-primary: #4c8bf5;
+    --palette-secondary: #f25444;
+    --palette-accent: #f6b93b;
+  }
+
+  /* Theme: Roland TB-303 / TR-909 (Battleship silver-grey & orange) */
+  :root[data-theme="tb-303"] {
+    --palette-slate-100: #f2f3f5;
+    --palette-slate-200: #e2e4e8;
+    --palette-slate-300: #c8ccd2;
+    --palette-slate-400: #999fa8;
+    --palette-slate-500: #666b73;
+    --palette-slate-600: #4b4f56;
+    --palette-slate-700: #34373c;
+    --palette-slate-800: #202226;
+    --palette-slate-900: #131517;
+
+    --palette-primary: #e05319;
+    --palette-secondary: #3b4252;
+    --palette-accent: #c27803;
+  }
+
+  :root[data-theme="tb-303"].dark {
+    --palette-primary: #ff6b2b;
+    --palette-secondary: #94a3b8;
+    --palette-accent: #fbbf24;
+  }
+
+  /* Theme: EMS VCS 3 (Warm teak wood & primary matrix pins) */
+  :root[data-theme="vcs3"] {
+    --palette-slate-100: #f5f0e6;
+    --palette-slate-200: #e6dcc8;
+    --palette-slate-300: #cfc0a5;
+    --palette-slate-400: #a69476;
+    --palette-slate-500: #736349;
+    --palette-slate-600: #544733;
+    --palette-slate-700: #3a3022;
+    --palette-slate-800: #241e15;
+    --palette-slate-900: #17120c;
+
+    --palette-primary: #1d4ed8;
+    --palette-secondary: #b91c1c;
+    --palette-accent: #15803d;
+  }
+
+  :root[data-theme="vcs3"].dark {
+    --palette-primary: #60a5fa;
+    --palette-secondary: #f87171;
+    --palette-accent: #4ade80;
+  }
+
+  /* Theme: Waldorf Microwave XT (Nextel safety orange & acid yellow) */
+  :root[data-theme="microwave"] {
+    --palette-slate-100: #f7f3f0;
+    --palette-slate-200: #ebe2dc;
+    --palette-slate-300: #d6c7be;
+    --palette-slate-400: #a8968c;
+    --palette-slate-500: #73635a;
+    --palette-slate-600: #524640;
+    --palette-slate-700: #382f2b;
+    --palette-slate-800: #211c19;
+    --palette-slate-900: #14110f;
+
+    --palette-primary: #ea580c;
+    --palette-secondary: #ca8a04;
+    --palette-accent: #dc2626;
+  }
+
+  :root[data-theme="microwave"].dark {
+    --palette-primary: #ff6a1a;
+    --palette-secondary: #facc15;
+    --palette-accent: #f87171;
+  }
+
+  /* Theme: Nord Lead (Fire-engine red, charcoal & wooden pitch stick) */
+  :root[data-theme="nord"] {
+    --palette-slate-100: #f5f4f4;
+    --palette-slate-200: #e6e3e3;
+    --palette-slate-300: #cfcbcb;
+    --palette-slate-400: #9e9898;
+    --palette-slate-500: #6b6666;
+    --palette-slate-600: #4d4949;
+    --palette-slate-700: #333030;
+    --palette-slate-800: #1f1d1d;
+    --palette-slate-900: #121010;
+
+    --palette-primary: #0284c7;
+    --palette-secondary: #b45309;
+    --palette-accent: #c81e1e;
+    --palette-danger: var(--palette-accent);
+  }
+
+  :root[data-theme="nord"].dark {
+    --palette-primary: #38bdf8;
+    --palette-secondary: #d97706;
+    --palette-accent: #ef3333;
+  }
+
+  /* Theme: Moog Grandmother (Pastel teal, salmon pink & mustard yellow) */
+  :root[data-theme="grandmother"] {
+    --palette-slate-100: #f4f4f2;
+    --palette-slate-200: #e5e5e1;
+    --palette-slate-300: #ccccC6;
+    --palette-slate-400: #9b9b94;
+    --palette-slate-500: #686862;
+    --palette-slate-600: #4a4a45;
+    --palette-slate-700: #32322e;
+    --palette-slate-800: #1f1f1c;
+    --palette-slate-900: #131311;
+
+    --palette-primary: #0d9488;
+    --palette-secondary: #e15b64;
+    --palette-accent: #ca8a04;
+  }
+
+  :root[data-theme="grandmother"].dark {
+    --palette-primary: #5eead4;
+    --palette-secondary: #fda4af;
+    --palette-accent: #fde047;
+  }
+
+  /* Theme: Korg MS-20 (Matte black, crisp white & olive-khaki accents) */
+  :root[data-theme="ms-20"] {
+    --palette-slate-100: #f4f4f2;
+    --palette-slate-200: #e3e4df;
+    --palette-slate-300: #c8cac2;
+    --palette-slate-400: #979a90;
+    --palette-slate-500: #63665d;
+    --palette-slate-600: #464941;
+    --palette-slate-700: #2e302b;
+    --palette-slate-800: #1b1c19;
+    --palette-slate-900: #0f100e;
+
+    --palette-primary: #4d6b3c;
+    --palette-secondary: #b45309;
+    --palette-accent: #52525b;
+  }
+
+  :root[data-theme="ms-20"].dark {
+    --palette-primary: #84a96c;
+    --palette-secondary: #f59e0b;
+    --palette-accent: #d4d4d8;
+  }
+
+  /* Theme: Elektron Digitakt (Stealth charcoal & RGB backlit step keys) */
+  :root[data-theme="elektron"] {
+    --palette-slate-100: #f3f3f4;
+    --palette-slate-200: #e2e3e5;
+    --palette-slate-300: #c6c8cc;
+    --palette-slate-400: #93969c;
+    --palette-slate-500: #606369;
+    --palette-slate-600: #43464b;
+    --palette-slate-700: #2b2d31;
+    --palette-slate-800: #191a1d;
+    --palette-slate-900: #0e0f11;
+
+    --palette-primary: #e11d48;
+    --palette-secondary: #d97706;
+    --palette-accent: #059669;
+  }
+
+  :root[data-theme="elektron"].dark {
+    --palette-primary: #fb7185;
+    --palette-secondary: #fbbf24;
+    --palette-accent: #34d399;
+  }
+
+  /* Theme: PPG Wave 2.2 (Royal cobalt blue & crisp white legends) */
+  :root[data-theme="ppg-wave"] {
+    --palette-slate-100: #eef3fb;
+    --palette-slate-200: #d9e4f5;
+    --palette-slate-300: #b8cceb;
+    --palette-slate-400: #82a0cf;
+    --palette-slate-500: #4d6fa6;
+    --palette-slate-600: #335080;
+    --palette-slate-700: #1f365c;
+    --palette-slate-800: #13233d;
+    --palette-slate-900: #0b1526;
+
+    --palette-primary: #1d4ed8;
+    --palette-secondary: #0284c7;
+    --palette-accent: #d97706;
+  }
+
+  :root[data-theme="ppg-wave"].dark {
+    --palette-primary: #60a5fa;
+    --palette-secondary: #38bdf8;
+    --palette-accent: #fbbf24;
+  }
+
+  /* Theme: Arturia MicroFreak (Dark charcoal, PCB gold/ochre & safety orange) */
+  :root[data-theme="microfreak"] {
+    --palette-slate-100: #f6f4ef;
+    --palette-slate-200: #e8e3d8;
+    --palette-slate-300: #d1c9b8;
+    --palette-slate-400: #a19782;
+    --palette-slate-500: #6e6553;
+    --palette-slate-600: #4f483b;
+    --palette-slate-700: #363128;
+    --palette-slate-800: #211e18;
+    --palette-slate-900: #13110e;
+
+    --palette-primary: #0891b2;
+    --palette-secondary: #ea580c;
+    --palette-accent: #c2850c;
+  }
+
+  :root[data-theme="microfreak"].dark {
+    --palette-primary: #22d3ee;
+    --palette-secondary: #fb923c;
+    --palette-accent: #eab308;
+  }
+
+  /* Theme: Teenage Engineering OP-1 (Anodized silver-white, bright orange, sky blue & mint green encoders) */
+  :root[data-theme="op-1"] {
+    --palette-slate-100: #f6f6f5;
+    --palette-slate-200: #e8e8e6;
+    --palette-slate-300: #d1d2cf;
+    --palette-slate-400: #a1a39f;
+    --palette-slate-500: #6b6e6a;
+    --palette-slate-600: #4d504c;
+    --palette-slate-700: #333532;
+    --palette-slate-800: #1e201d;
+    --palette-slate-900: #121311;
+
+    --palette-primary: #0ea5e9;
+    --palette-secondary: #ff5500;
+    --palette-accent: #10b981;
+  }
+
+  :root[data-theme="op-1"].dark {
+    --palette-primary: #38bdf8;
+    --palette-secondary: #ff6b24;
+    --palette-accent: #34d399;
   }
 
   html, body {
@@ -168,6 +470,18 @@
   --color-led-off-from: var(--palette-slate-500);
   --color-led-off-mid: var(--palette-slate-600);
   --color-led-off-to: var(--palette-slate-700);
+
+  /* Warm neutral scale overrides for Tailwind slate utilities */
+  --color-slate-100: var(--palette-slate-100);
+  --color-slate-200: var(--palette-slate-200);
+  --color-slate-300: var(--palette-slate-300);
+  --color-slate-400: var(--palette-slate-400);
+  --color-slate-500: var(--palette-slate-500);
+  --color-slate-600: var(--palette-slate-600);
+  --color-slate-700: var(--palette-slate-700);
+  --color-slate-800: var(--palette-slate-800);
+  --color-slate-900: var(--palette-slate-900);
+  --color-slate-950: color-mix(in srgb, var(--palette-slate-900) 65%, black);
 
   @keyframes bounce-horizontal {
     0%, 100% { transform: translateX(0); }

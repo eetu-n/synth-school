@@ -266,12 +266,12 @@
 
         if (historyHead < history.length) {
             context.beginPath();
-            context.strokeStyle = colors.primary;
+            context.strokeStyle = colors.secondary;
             context.lineWidth = 2.5;
             context.lineJoin = "round";
             context.lineCap = "round";
             context.shadowBlur = 6;
-            context.shadowColor = colors.primary;
+            context.shadowColor = colors.secondary;
 
             let inSegment = false;
             for (let i = historyHead; i < history.length; i++) {

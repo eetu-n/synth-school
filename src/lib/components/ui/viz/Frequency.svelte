@@ -130,9 +130,9 @@
         context.globalAlpha = 1.0;
 
         // Frequency Bars (Logarithmic), batched into a single path
-        context.fillStyle = colors.primary;
+        context.fillStyle = colors.secondary;
         context.shadowBlur = 6;
-        context.shadowColor = colors.primary;
+        context.shadowColor = colors.secondary;
         context.beginPath();
 
         for (let x = 0; x < width && x < bins.start.length; x++) {
@@ -168,7 +168,7 @@
             context.globalAlpha = 1.0;
 
             context.beginPath();
-            context.strokeStyle = colors.secondary;
+            context.strokeStyle = colors.primary;
             context.lineWidth = 2.5;
             
             let started = false;

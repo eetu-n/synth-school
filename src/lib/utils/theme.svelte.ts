@@ -1,5 +1,25 @@
 import { browser } from '$app/environment';
 
+export const COLOR_THEMES = [
+    { id: '808', label: '808' },
+    //{ id: 'minimoog', label: 'MiniD' },
+    { id: 'juno-106', label: 'juno' },
+    //{ id: 'tb-303', label: '909' },
+    //{ id: 'vcs3', label: 'VCS 3' },
+    //{ id: 'microwave', label: 'microwave' },
+    //{ id: 'nord', label: 'Nordic' },
+    //{ id: 'grandmother', label: 'Grandma' },
+    //{ id: 'ms-20', label: 'MS-20' },
+    //{ id: 'elektron', label: 'Electron' },
+    //{ id: 'ppg-wave', label: 'Wave' },
+    { id: 'microfreak', label: 'freak' },
+    { id: 'op-1', label: 'op' }
+] as const;
+export type ColorThemeId = (typeof COLOR_THEMES)[number]['id'];
+
+const DEFAULT_COLOR_THEME: ColorThemeId = '808';
+const VALID_COLOR_THEMES = new Set<string>(COLOR_THEMES.map((t) => t.id));
+
 export interface ThemeColors {
     surface: string;
     grid: string;
@@ -15,17 +35,17 @@ export interface ThemeColors {
 }
 
 const DEFAULT_COLORS: ThemeColors = {
-    surface: '#1e293b',
-    grid: '#475569',
-    primary: '#2dd4bf',
-    secondary: '#fb923c',
-    textPrimary: '#f1f5f9',
-    textSecondary: '#94a3b8',
-    signalActual: '#fb923c',
-    signalAliased: '#a78bfa',
+    surface: '#23211e',
+    grid: '#524d46',
+    primary: '#ef4136',
+    secondary: '#f5c42e',
+    textPrimary: '#f2efe9',
+    textSecondary: '#a39b90',
+    signalActual: '#f5c42e',
+    signalAliased: '#ff7a1a',
     passband: 'rgba(74, 222, 128, 0.8)',
-    stopband: 'rgba(248, 113, 113, 0.8)',
-    transitionband: 'rgba(251, 191, 36, 0.8)',
+    stopband: 'rgba(239, 65, 54, 0.8)',
+    transitionband: 'rgba(245, 196, 46, 0.8)',
 };
 
 function readCssVar(style: CSSStyleDeclaration, name: string): string {
@@ -56,14 +76,44 @@ function readThemeColors(): ThemeColors {
 
 class ThemeState {
     darkMode = $state(true);
+    colorTheme = $state<ColorThemeId>(DEFAULT_COLOR_THEME);
     colors = $state.raw<ThemeColors>(DEFAULT_COLORS);
     private initialized = false;
 
     init(): void {
         if (!browser || this.initialized) return;
         this.initialized = true;
+
+        let candidate = document.documentElement.dataset.theme;
+        if (!candidate) {
+            try {
+                candidate = localStorage.getItem('color-theme') ?? undefined;
+            } catch {
+                // Ignore storage restrictions
+            }
+        }
+        this.colorTheme =
+            candidate && VALID_COLOR_THEMES.has(candidate)
+                ? (candidate as ColorThemeId)
+                : DEFAULT_COLOR_THEME;
+        document.documentElement.dataset.theme = this.colorTheme;
+
         this.darkMode = document.documentElement.classList.contains('dark');
         this.colors = readThemeColors();
+    }
+
+    setColorTheme(themeId: ColorThemeId): void {
+        if (!VALID_COLOR_THEMES.has(themeId)) return;
+        this.colorTheme = themeId;
+        if (!browser) return;
+
+        document.documentElement.dataset.theme = themeId;
+        this.colors = readThemeColors();
+        try {
+            localStorage.setItem('color-theme', themeId);
+        } catch {
+            // Ignore storage restrictions
+        }
     }
 
     toggle(): void {

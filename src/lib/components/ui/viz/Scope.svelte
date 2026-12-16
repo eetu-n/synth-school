@@ -190,13 +190,13 @@
         const sliceWidth = width / drawLength;
 
         context.lineWidth = 3;
-        context.strokeStyle = colors.primary;
+        context.strokeStyle = colors.secondary;
         context.lineJoin = 'round';
         context.lineCap = 'round';
         
         // Signal glow
         context.shadowBlur = 6;
-        context.shadowColor = colors.primary;
+        context.shadowColor = colors.secondary;
 
         context.beginPath();
         let x = 0;

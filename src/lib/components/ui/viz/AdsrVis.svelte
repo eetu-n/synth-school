@@ -522,13 +522,13 @@
       <defs>
         <!-- Gradient fill under envelope curve -->
         <linearGradient id="adsrGradient" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="var(--color-primary, #1fb0a8)" stop-opacity="0.25" />
-          <stop offset="100%" stop-color="var(--color-primary, #1fb0a8)" stop-opacity="0.02" />
+          <stop offset="0%" stop-color="var(--color-secondary)" stop-opacity="0.25" />
+          <stop offset="100%" stop-color="var(--color-secondary)" stop-opacity="0.02" />
         </linearGradient>
 
         <linearGradient id="playheadGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="var(--color-secondary, #e87953)" stop-opacity="0.9" />
-          <stop offset="100%" stop-color="var(--color-secondary, #e87953)" stop-opacity="0.3" />
+          <stop offset="0%" stop-color="var(--color-primary)" stop-opacity="0.9" />
+          <stop offset="100%" stop-color="var(--color-primary)" stop-opacity="0.3" />
         </linearGradient>
 
         <!-- Clip path for the sustain capsule -->
@@ -598,7 +598,7 @@
       <path
         d={curvePath}
         fill="none"
-        stroke="var(--color-primary, #1fb0a8)"
+        stroke="var(--color-secondary)"
         stroke-width="2.5"
         stroke-linecap="round"
         stroke-linejoin="round"
@@ -615,7 +615,7 @@
             width={capsuleW}
             height={capsuleH}
             rx={capsuleRx}
-            fill="var(--color-secondary, #e87953)"
+            fill="var(--color-primary)"
             stroke="var(--color-surface, #ffffff)"
             stroke-width="2"
           />
@@ -647,7 +647,7 @@
           cx={cursorX}
           cy={cursorY}
           r="9"
-          fill="var(--color-secondary, #e87953)"
+          fill="var(--color-primary)"
           stroke="var(--color-surface, #ffffff)"
           stroke-width="2"
         />

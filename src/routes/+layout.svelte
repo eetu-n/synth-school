@@ -2,11 +2,12 @@
     import { browser, dev } from '$app/environment';
     import { page } from '$app/stores';
     import "../app.css"
-    import favicon from "$lib/assets/favicon.svg";
     import AudioContextManager from "$lib/audio/framework/AudioContextManager.svelte";
     import MasterMixer from "$lib/components/audio/MasterMixer.svelte";
     import { audioState } from "$lib/audio/framework/audioState.svelte";
     import DevUnlockToggle from "$lib/components/ui/layout/DevUnlockToggle.svelte";
+    import Logo from "$lib/components/ui/layout/Logo.svelte";
+    import ThemeSelector from "$lib/components/ui/layout/ThemeSelector.svelte";
     import { studentProgress } from "$lib/curriculum/progress.svelte";
     import { createDevModeContext } from "$lib/utils/devMode.svelte";
     import { themeState } from "$lib/utils/theme.svelte";
@@ -62,7 +63,6 @@
 </script>
 
 <svelte:head>
-    <link rel="icon" href={favicon} />
     <title>Synth School</title>
 </svelte:head>
 
@@ -77,7 +77,7 @@
             <div class="flex items-center justify-between gap-2 sm:gap-6 h-full">
                 <div class="flex items-center gap-2 sm:gap-6">
                     <a href="/" class="flex-shrink-0 transition-transform hover:scale-110 px-2" aria-label="Go to home page">
-                        <img src={favicon} alt="Synth School Home" class="w-8 h-8" />
+                        <Logo class="w-8 h-8" />
                     </a>
                     {#if browser}
                         <AudioContextManager />
@@ -91,6 +91,7 @@
                     {#if dev}
                         <DevUnlockToggle />
                     {/if}
+                    <ThemeSelector />
                     <button 
                         onclick={() => themeState.toggle()}
                         class="p-2 rounded-full transition-colors duration-200 bg-transparent text-gray-300 hover:bg-white/10"
