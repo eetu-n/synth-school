@@ -258,7 +258,8 @@
 
 {#snippet renderBody(ctx: QuizAudioContext)}
     {@const cardOutputNode = audioMode === "silent" ? ctx.silentOutputNode : ctx.outputNode}
-    {@const isCompact = compactOptions && Boolean(optionView) && interactiveOptions}
+    {@const isCompactInteractive = compactOptions && Boolean(optionView) && interactiveOptions}
+    {@const isCompactPlain = compactOptions && (!optionView || !interactiveOptions)}
     <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col pr-2">
         <div class="w-full my-auto flex flex-col gap-4">
             {#if children}
@@ -271,13 +272,15 @@
 
             <QuizRoundSlide {roundKey} animate={advanceSeq > 0}>
                 <div
-                    class={isCompact
+                    class={isCompactInteractive
                         ? `flex flex-wrap justify-center gap-3 mx-auto ${
                               displayOptions.length === 4 ? 'max-w-lg' : ''
                           }`
-                        : `grid w-full mx-auto grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 ${
-                              displayOptions.length <= 2 ? 'max-w-xl' : ''
-                          }`}
+                        : isCompactPlain
+                          ? "grid w-full mx-auto grid-cols-2 gap-3 max-w-lg"
+                          : `grid w-full mx-auto grid-cols-1 md:grid-cols-2 gap-4 2xl:gap-6 ${
+                                displayOptions.length <= 2 ? 'max-w-xl' : ''
+                            }`}
                 >
                     <!-- Key by generation + currentRound so child audio components inside optionView unmount cleanly between rounds -->
                     {#each displayOptions as option, index (`${generation}:${currentRound}:${option.id}`)}
@@ -364,17 +367,25 @@
                             type="button"
                             onclick={() => selectOption(option.id)}
                             disabled={isSubmitted}
-                            class="relative flex flex-col items-center justify-center p-6 rounded-2xl border-2 transition-all text-center group min-h-[160px] w-full
-                                {isSubmitted ? 'cursor-default' : 'hover:border-primary/50 hover:bg-primary/5 hover:shadow-lg active:scale-[0.99]'}
-                                {isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
-                                {isCorrect ? 'border-green-500 bg-green-500/10 text-green-700 dark:text-green-400' : ''}
-                                {isWrong ? 'border-red-500 bg-red-500/10 text-red-700 dark:text-red-400' : ''}"
+                            class={isCompactPlain
+                                ? `relative flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-2 transition-all text-left w-full
+                                    ${isSubmitted ? 'cursor-default' : 'hover:border-primary/50 hover:bg-primary/5 hover:shadow-md active:scale-[0.99]'}
+                                    ${isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
+                                    ${isCorrect ? 'border-green-500 bg-green-500/10 text-green-700 dark:text-green-400' : ''}
+                                    ${isWrong ? 'border-red-500 bg-red-500/10 text-red-700 dark:text-red-400' : ''}`
+                                : `relative flex flex-col items-center justify-center p-6 rounded-2xl border-2 transition-all text-center group min-h-[160px] w-full
+                                    ${isSubmitted ? 'cursor-default' : 'hover:border-primary/50 hover:bg-primary/5 hover:shadow-lg active:scale-[0.99]'}
+                                    ${isSelected && !isSubmitted ? 'border-primary bg-primary/5 shadow-inner' : 'bg-surface border-border'}
+                                    ${isCorrect ? 'border-green-500 bg-green-500/10 text-green-700 dark:text-green-400' : ''}
+                                    ${isWrong ? 'border-red-500 bg-red-500/10 text-red-700 dark:text-red-400' : ''}`}
                         >
-                            <div class="absolute top-4 right-4">
-                                {@render statusIndicator(isSelected, isCorrect, isWrong, celebrate)}
-                            </div>
+                            {#if !isCompactPlain}
+                                <div class="absolute top-4 right-4">
+                                    {@render statusIndicator(isSelected, isCorrect, isWrong, celebrate)}
+                                </div>
+                            {/if}
 
-                            <div class="text-lg font-medium leading-relaxed w-full">
+                            <div class={isCompactPlain ? "text-base font-medium leading-snug" : "text-lg font-medium leading-relaxed w-full"}>
                                 {#if optionView}
                                     {@render optionView({
                                         option,
@@ -394,6 +405,10 @@
                                     <span>{label}</span>
                                 {/if}
                             </div>
+
+                            {#if isCompactPlain}
+                                {@render statusIndicator(isSelected, isCorrect, isWrong, celebrate)}
+                            {/if}
                         </button>
                     {/if}
                 {/each}
