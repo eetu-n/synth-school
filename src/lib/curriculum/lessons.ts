@@ -1,6 +1,6 @@
 import { LESSON_ROUTES, type LessonRouteEntry } from "virtual:curriculum-manifest";
 import { normalizeLessonPath } from "$lib/curriculum/lessonNavigation";
-import type { ModuleNode } from "$lib/modular/types";
+import type { ModuleNode } from "$lib/learningPath/types";
 
 export const CURRICULUM_MODULES: ModuleNode[] = [
     {

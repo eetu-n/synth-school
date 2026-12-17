@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { JACK_HEIGHT, JACK_LENGTH } from '$lib/modular/geometry';
+  import { JACK_HEIGHT, JACK_LENGTH } from '$lib/learningPath/geometry';
 
   let {
     class: className = ''

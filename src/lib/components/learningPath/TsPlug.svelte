@@ -2,7 +2,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { PLUG_LENGTH, PLUG_SHAFT_LENGTH } from '$lib/modular/geometry';
+  import { PLUG_LENGTH, PLUG_SHAFT_LENGTH } from '$lib/learningPath/geometry';
   import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 
   let {

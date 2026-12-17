@@ -4,12 +4,12 @@
   import SynthModuleNode from './SynthModuleNode.svelte';
   import PatchCable from './PatchCable.svelte';
   import TsPlug from './TsPlug.svelte';
-  import PatchBurstEffects from './PatchBurstEffects.svelte';
-  import RackGridRipple from './RackGridRipple.svelte';
-  import { PLUG_LENGTH, RACK_GRID_OFFSET, RACK_GRID_SPACING } from '$lib/modular/geometry';
-  import type { ModuleNode, PatchMap } from '$lib/modular/types';
-  import { computeRetractCableVisuals, dirToAngleDeg } from '$lib/modular/cableGeometry';
-  import { RackController } from '$lib/modular/rackController.svelte';
+  import PatchBurstEffects from './effects/PatchBurstEffects.svelte';
+  import RackGridRipple from './effects/RackGridRipple.svelte';
+  import { PLUG_LENGTH, RACK_GRID_OFFSET, RACK_GRID_SPACING } from '$lib/learningPath/geometry';
+  import type { ModuleNode, PatchMap } from '$lib/learningPath/types';
+  import { computeRetractCableVisuals, dirToAngleDeg } from '$lib/learningPath/cableGeometry';
+  import { RackController } from '$lib/learningPath/rackController.svelte';
   import { studentProgress } from '$lib/curriculum/progress.svelte';
   import { getDevMode } from '$lib/utils/devMode.svelte';
   import { prefersReducedMotion } from '$lib/utils/reducedMotion';

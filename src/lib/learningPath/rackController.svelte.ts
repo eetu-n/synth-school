@@ -10,7 +10,7 @@ import {
 } from './patchGraph';
 import { evaluatePortSnap, type SnapResult } from './plugInsertion';
 import { computeCableVisuals, estimateCurveLength, type CableCurve } from './cableGeometry';
-import { InsertionFeedback } from './insertionFeedback.svelte';
+import { InsertionFeedback } from './effects/insertionFeedback.svelte';
 import { RackViewport } from './rackViewport.svelte';
 
 const RECONNECT_UNLOCK_SCRUB = 0.5;

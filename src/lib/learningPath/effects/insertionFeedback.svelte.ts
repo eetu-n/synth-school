@@ -1,5 +1,5 @@
-import { dirToAngleDeg } from './cableGeometry';
-import type { PatchBurst, PatchBurstKind, Port } from './types';
+import { dirToAngleDeg } from '../cableGeometry';
+import type { PatchBurst, PatchBurstKind, Port } from '../types';
 import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 
 const ENGAGE_TRIGGER_SCRUB = 0.5;

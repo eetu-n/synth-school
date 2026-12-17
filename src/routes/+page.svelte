@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ModularRack from '$lib/components/modular/ModularRack.svelte';
+  import ModularRack from '$lib/components/learningPath/ModularRack.svelte';
   import { CURRICULUM_MODULES } from '$lib/curriculum/lessons';
 </script>
 

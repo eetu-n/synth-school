@@ -1,8 +1,8 @@
 <svelte:options namespace="svg" />
 
 <script module lang="ts">
-  import { RACK_GRID_OFFSET as GRID_OFFSET, RACK_GRID_SPACING as GRID_SPACING } from '$lib/modular/geometry';
-  import type { Vec2 } from '$lib/modular/types';
+  import { RACK_GRID_OFFSET as GRID_OFFSET, RACK_GRID_SPACING as GRID_SPACING } from '$lib/learningPath/geometry';
+  import type { Vec2 } from '$lib/learningPath/types';
 
   const RIPPLE_RADIUS = 480;
   const MAX_PROPAGATION_MS = 820;
@@ -46,7 +46,7 @@
 </script>
 
 <script lang="ts">
-  import type { PatchBurst } from '$lib/modular/types';
+  import type { PatchBurst } from '$lib/learningPath/types';
 
   let {
     bursts = [],

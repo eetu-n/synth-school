@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { generateUnlockMotes } from '$lib/modular/moduleUnlockAnimation';
+  import { generateUnlockMotes } from '$lib/learningPath/effects/moduleUnlockAnimation';
 
   let { active = false, seq = 0 }: { active?: boolean; seq?: number } = $props();
 

@@ -4,7 +4,7 @@
     DESKTOP_CARD_WIDTH,
     MOBILE_CARD_WIDTH,
     MOBILE_HANDLE_OFFSET_X
-  } from '$lib/modular/geometry';
+  } from '$lib/learningPath/geometry';
   import {
     CHASSIS_RUMBLE_KEYFRAMES,
     CHASSIS_RUMBLE_OPTIONS,
@@ -19,15 +19,15 @@
     buildChassisKickKeyframes,
     buildCloseKeyframes,
     buildOpenKeyframes
-  } from '$lib/modular/moduleUnlockAnimation';
+  } from '$lib/learningPath/effects/moduleUnlockAnimation';
   import type {
     LayoutedModuleNode,
     NodeMeasurements,
     RackAxis
-  } from '$lib/modular/types';
-  import JackHalo from './JackHalo.svelte';
+  } from '$lib/learningPath/types';
+  import JackHalo from './effects/JackHalo.svelte';
   import ModulePowerLed from './ModulePowerLed.svelte';
-  import ModuleUnlockEffects from './ModuleUnlockEffects.svelte';
+  import ModuleUnlockEffects from './effects/ModuleUnlockEffects.svelte';
   import TsJack from './TsJack.svelte';
   import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 

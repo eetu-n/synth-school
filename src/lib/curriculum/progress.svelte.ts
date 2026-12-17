@@ -2,7 +2,7 @@ import { browser } from "$app/environment";
 import { LESSON_ROUTES, QUIZ_PATHS } from "virtual:curriculum-manifest";
 import { CURRICULUM_MODULES, findModuleByPath, getModuleLessons } from "$lib/curriculum/lessons";
 import { normalizeLessonPath } from "$lib/curriculum/lessonNavigation";
-import type { PatchMap } from "$lib/modular/types";
+import type { PatchMap } from "$lib/learningPath/types";
 
 const STORAGE_KEY = "synth-school:progress";
 const CURRENT_VERSION = 1;

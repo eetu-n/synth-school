@@ -117,7 +117,7 @@
 </script>
 
 <script lang="ts">
-  import type { PatchBurst } from '$lib/modular/types';
+  import type { PatchBurst } from '$lib/learningPath/types';
 
   let { bursts = [] }: { bursts: PatchBurst[] } = $props();
 

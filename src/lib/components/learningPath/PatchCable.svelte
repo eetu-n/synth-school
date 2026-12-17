@@ -7,8 +7,8 @@
     computeCableVisuals,
     dirToAngleDeg,
     type CableVisuals
-  } from '$lib/modular/cableGeometry';
-  import type { Port, Vec2 } from '$lib/modular/types';
+  } from '$lib/learningPath/cableGeometry';
+  import type { Port, Vec2 } from '$lib/learningPath/types';
   import TsPlug from './TsPlug.svelte';
   import { prefersReducedMotion } from '$lib/utils/reducedMotion';
 
