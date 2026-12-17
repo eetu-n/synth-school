@@ -13,8 +13,6 @@
     <p>
         The decay of a sound is how quickly it moves from the loudest part to the sustain level.
         A short decay (again with a short attack) can sound percussive, whereas a longer decay usually sounds softer.
-        <br/>
-        Many acoustic instruments are slightly more difficult to describe by 
     </p>
 {/snippet}
 
