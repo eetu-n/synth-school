@@ -444,6 +444,9 @@
   --color-passband: color-mix(in srgb, var(--palette-success) 80%, transparent);
   --color-stopband: color-mix(in srgb, var(--palette-danger) 80%, transparent);
   --color-transitionband: color-mix(in srgb, var(--palette-warm) 80%, transparent);
+  --color-patch-audio: var(--palette-primary);
+  --color-patch-cv: var(--palette-secondary);
+  --color-patch-gate: var(--palette-warm);
 
   /* DaisyUI-compatible base tokens */
   --color-base-100: var(--palette-surface);
@@ -629,6 +632,82 @@ input[type="range"]::-moz-range-thumb {
 .svelte-flow__edge-path {
     stroke: var(--color-primary);
     stroke-width: 2;
+}
+
+/* Modular Synth Styles (xyflow) */
+.svelte-flow__node.svelte-flow__node-module {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+}
+
+.svelte-flow__handle.patch-handle {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--color-surface);
+}
+
+.svelte-flow__handle.patch-handle-audio {
+    --xy-handle-background-color: var(--color-patch-audio);
+    background-color: var(--color-patch-audio);
+}
+
+.svelte-flow__handle.patch-handle-cv {
+    --xy-handle-background-color: var(--color-patch-cv);
+    background-color: var(--color-patch-cv);
+}
+
+.svelte-flow__handle.patch-handle-gate {
+    --xy-handle-background-color: var(--color-patch-gate);
+    background-color: var(--color-patch-gate);
+}
+
+.svelte-flow__edge.patch-edge-audio {
+    --xy-edge-stroke: var(--color-patch-audio);
+    --xy-edge-stroke-selected: var(--color-patch-audio);
+}
+
+.svelte-flow__edge.patch-edge-cv {
+    --xy-edge-stroke: var(--color-patch-cv);
+    --xy-edge-stroke-selected: var(--color-patch-cv);
+}
+
+.svelte-flow__edge.patch-edge-gate {
+    --xy-edge-stroke: var(--color-patch-gate);
+    --xy-edge-stroke-selected: var(--color-patch-gate);
+}
+
+.svelte-flow__edge.patch-edge-audio .svelte-flow__edge-path,
+.svelte-flow__edge.patch-edge-cv .svelte-flow__edge-path,
+.svelte-flow__edge.patch-edge-gate .svelte-flow__edge-path {
+    stroke: var(--xy-edge-stroke);
+    stroke-width: 2.5;
+}
+
+.svelte-flow__edge.patch-edge-audio.selected .svelte-flow__edge-path,
+.svelte-flow__edge.patch-edge-cv.selected .svelte-flow__edge-path,
+.svelte-flow__edge.patch-edge-gate.selected .svelte-flow__edge-path {
+    stroke: var(--xy-edge-stroke-selected);
+    stroke-width: 3.5;
+    filter: drop-shadow(0 0 4px var(--xy-edge-stroke-selected));
+}
+
+.svelte-flow__edge-label.patch-reconnect-anchor {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.patch-reconnect-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    border: 2px solid var(--color-text-primary);
+    box-shadow: 0 1px 3px color-mix(in srgb, black 35%, transparent);
 }
 
 svg {
