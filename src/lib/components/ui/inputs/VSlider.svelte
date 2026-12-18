@@ -8,12 +8,19 @@
         step?: number | string;
     }
 
-    let { value = $bindable(0), min = 0, max = 1, step = 0.01, ...rest }: Props = $props();
+    let {
+        value = $bindable(0),
+        min = 0,
+        max = 1,
+        step = 0.01,
+        class: className,
+        ...rest
+    }: Props = $props();
 </script>
 
-<input 
-    type="range" 
-    class="[writing-mode:vertical-lr] [direction:rtl] [appearance:slider-vertical]" 
+<input
+    type="range"
+    class={["vslider", className]}
     {min}
     {max}
     {step}

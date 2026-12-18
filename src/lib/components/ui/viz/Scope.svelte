@@ -1,24 +1,62 @@
 <script lang="ts">
     import type RoutedAudioNode from '$lib/audio/framework/RoutedAudioNode';
     import { useAudioAnalyser } from '$lib/audio/framework/useAudioAnalyser.svelte';
+    import Toggle from '$lib/components/ui/inputs/Toggle.svelte';
+    import VSlider from '$lib/components/ui/inputs/VSlider.svelte';
     import { useDpr } from '$lib/utils/dpr.svelte';
     import { themeState } from '$lib/utils/theme.svelte';
+
+    const MIN_SCALE = 0.25;
+    const MAX_SCALE = 16;
+    const AUTO_TARGET_PEAK = 0.85;
+    const AUTO_SILENCE_THRESHOLD = 0.005;
+    const AUTO_ATTACK = 0.35;
+    const AUTO_RELEASE = 0.05;
 
     interface Props {
         inputNode?: RoutedAudioNode | null;
         scale?: number;
         scaleFactor?: number;
+        autoScale?: boolean;
         frameless?: boolean;
     }
 
     let { 
         inputNode = null,
-        scale = 2,
+        scale = $bindable(2),
         scaleFactor,
+        autoScale = $bindable(false),
         frameless = false,
     }: Props = $props();
 
     const effectiveScale = $derived(scaleFactor ?? scale);
+    let currentAutoScale = 2;
+
+    function clampScale(value: number): number {
+        return Math.max(MIN_SCALE, Math.min(MAX_SCALE, value));
+    }
+
+    function scaleToSlider(value: number): number {
+        const clamped = clampScale(value);
+        return Math.log(clamped / MIN_SCALE) / Math.log(MAX_SCALE / MIN_SCALE);
+    }
+
+    function sliderToScale(pos: number): number {
+        const clamped = Math.max(0, Math.min(1, pos));
+        return MIN_SCALE * Math.pow(MAX_SCALE / MIN_SCALE, clamped);
+    }
+
+    function formatScale(value: number): string {
+        if (value >= 10) return value.toFixed(1);
+        if (value >= 1) return value.toFixed(2).replace(/\.?0+$/, '');
+        return value.toFixed(2);
+    }
+
+    $effect(() => {
+        if (autoScale) {
+            currentAutoScale = clampScale(effectiveScale);
+        }
+    });
 
     let canvas = $state<HTMLCanvasElement | null>(null);
 
@@ -187,6 +225,21 @@
         context.globalAlpha = 1.0;
 
         // Signal path
+        let renderScale = effectiveScale;
+        if (autoScale) {
+            let peak = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                const abs = Math.abs(dataArray[i]);
+                if (abs > peak) peak = abs;
+            }
+            if (peak >= AUTO_SILENCE_THRESHOLD) {
+                const targetScale = clampScale(AUTO_TARGET_PEAK / peak);
+                const smoothing = targetScale < currentAutoScale ? AUTO_ATTACK : AUTO_RELEASE;
+                currentAutoScale += (targetScale - currentAutoScale) * smoothing;
+            }
+            renderScale = currentAutoScale;
+        }
+
         const triggerIndex = findTriggerPointWithAutocorrelation(dataArray);
         const drawLength = dataArray.length / 2;
         const sliceWidth = width / drawLength;
@@ -207,7 +260,7 @@
             if (sampleIndex >= dataArray.length) break;
 
             const rawV = dataArray[sampleIndex];
-            const scaledV = Math.max(-1.05, Math.min(1.05, rawV * effectiveScale));
+            const scaledV = Math.max(-1.05, Math.min(1.05, rawV * renderScale));
             const y = (height / 2) - (scaledV * (height * 0.45));
 
             if (i === 0) {
@@ -236,14 +289,47 @@
 </script>
 
 {#snippet canvasView()}
-    <div class="w-full aspect-[2/1] relative" bind:clientWidth={w} bind:clientHeight={h}>
-        <canvas
-            bind:this={canvas}
-            width={Math.floor(w * dpr.current)}
-            height={Math.floor(h * dpr.current)}
-            style="width: 100%; height: 100%;"
-            class="block"
-        ></canvas>
+    <div class="flex items-stretch gap-1.5 w-full">
+        <div class="flex-1 min-w-0 aspect-[2/1] relative" bind:clientWidth={w} bind:clientHeight={h}>
+            <canvas
+                bind:this={canvas}
+                width={Math.floor(w * dpr.current)}
+                height={Math.floor(h * dpr.current)}
+                style="width: 100%; height: 100%;"
+                class="block"
+            ></canvas>
+        </div>
+        <div class="relative w-6 shrink-0">
+            <div class="absolute inset-y-1.5 inset-x-0 flex items-center justify-center">
+                <VSlider
+                    class="h-full"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    aria-label="Scale"
+                    disabled={autoScale}
+                    bind:value={
+                        () => scaleToSlider(effectiveScale),
+                        (v) => {
+                            scale = sliderToScale(v);
+                        }
+                    }
+                />
+            </div>
+        </div>
+    </div>
+    <div
+        class={frameless
+            ? 'flex items-center justify-between gap-2 px-2 py-1.5 border-t border-border/60'
+            : 'flex items-center justify-between gap-2 pt-3'}
+    >
+        <Toggle bind:checked={autoScale} colored={true} label="Auto" />
+        <span
+            class="text-[10px] font-mono text-text-secondary tabular-nums"
+            class:opacity-40={autoScale}
+        >
+            {formatScale(effectiveScale)}×
+        </span>
     </div>
 {/snippet}
 
