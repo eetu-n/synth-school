@@ -38,6 +38,7 @@
         saveStoredPatch
     } from "$lib/modular/storage";
     import type { ModuleType, ParamValue, SynthPatch } from "$lib/modular/types";
+    import toggleIcon from "$lib/assets/angle-up.svg?raw";
     import { themeState } from "$lib/utils/theme.svelte";
     import PatchAudio from "./PatchAudio.svelte";
     import PatchEdge from "./PatchEdge.svelte";
@@ -66,6 +67,7 @@
     let gates = $state<Record<string, boolean>>({});
     let audioNodes = $state<Record<string, RoutedAudioNode | null>>({});
     let outputBus = $state<RoutedAudioNode | null>(null);
+    let sidebarExpanded = $state(true);
     let showExport = $state(false);
     let copied = $state(false);
 
@@ -387,34 +389,58 @@
             </SvelteFlowProvider>
         </div>
 
-        <aside class="w-full lg:w-72 flex-shrink-0 border-t lg:border-t-0 lg:border-l border-border bg-surface p-3 flex flex-col gap-4 overflow-y-auto">
-            <div class="flex flex-col gap-1.5">
-                <span class="text-[10px] uppercase font-bold tracking-wider text-text-secondary">
-                    Output
-                </span>
-                <div class="rounded-lg border border-border overflow-hidden bg-surface">
-                    <Scope frameless inputNode={outputBus} />
+        <div class="relative flex-shrink-0 flex flex-col lg:flex-row">
+            <button
+                type="button"
+                class="absolute cursor-pointer bg-surface text-text-secondary hover:text-text-primary border border-border shadow-sm transition-colors z-20 flex items-center justify-center bottom-full right-2 border-b-0 rounded-tl-md rounded-tr-md px-3 py-1 lg:bottom-auto lg:top-2 lg:right-full lg:border-b lg:border-r-0 lg:rounded-tr-none lg:rounded-tl-md lg:rounded-bl-md lg:px-1 lg:py-3"
+                onclick={() => (sidebarExpanded = !sidebarExpanded)}
+                aria-label="Toggle Sidebar"
+                aria-expanded={sidebarExpanded}
+            >
+                <div
+                    class="w-3.5 h-3.5 fill-current transition-transform duration-300 ease-in-out {sidebarExpanded
+                        ? 'rotate-180 lg:rotate-90'
+                        : 'rotate-0 lg:-rotate-90'}"
+                >
+                    {@html toggleIcon}
                 </div>
-                <div class="rounded-lg border border-border overflow-hidden bg-surface">
-                    <Frequency frameless inputNode={outputBus} />
-                </div>
-            </div>
+            </button>
 
-            <div class="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
-                <span class="inline-flex items-center gap-1.5">
-                    <span class="w-2.5 h-2.5 rounded-full bg-patch-audio"></span>
-                    Audio
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                    <span class="w-2.5 h-2.5 rounded-full bg-patch-cv"></span>
-                    CV
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                    <span class="w-2.5 h-2.5 rounded-full bg-patch-gate"></span>
-                    Gate
-                </span>
-            </div>
-        </aside>
+            <aside
+                class="transition-all duration-300 ease-in-out bg-surface flex-shrink-0 overflow-x-hidden {sidebarExpanded
+                    ? 'w-full max-h-96 overflow-y-auto border-t border-border lg:w-72 lg:max-h-none lg:h-full lg:border-t-0 lg:border-l'
+                    : 'w-full max-h-0 overflow-hidden border-t-0 lg:w-0 lg:max-h-none lg:h-full lg:border-l-0'}"
+            >
+                <div class="w-full lg:w-72 p-3 flex flex-col gap-4">
+                    <div class="flex flex-col gap-1.5">
+                        <span class="text-[10px] uppercase font-bold tracking-wider text-text-secondary">
+                            Output
+                        </span>
+                        <div class="rounded-lg border border-border overflow-hidden bg-surface">
+                            <Scope frameless inputNode={outputBus} />
+                        </div>
+                        <div class="rounded-lg border border-border overflow-hidden bg-surface">
+                            <Frequency frameless inputNode={outputBus} />
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-patch-audio"></span>
+                            Audio
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-patch-cv"></span>
+                            CV
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-patch-gate"></span>
+                            Gate
+                        </span>
+                    </div>
+                </div>
+            </aside>
+        </div>
     </div>
 </div>
 
