@@ -2,6 +2,7 @@
     import { Handle, Position, type NodeProps } from "@xyflow/svelte";
     import GateButton from "$lib/components/ui/inputs/GateButton.svelte";
     import Knob from "$lib/components/ui/inputs/Knob.svelte";
+    import Frequency from "$lib/components/ui/viz/Frequency.svelte";
     import Scope from "$lib/components/ui/viz/Scope.svelte";
     import { MODULES, getParamUnit } from "$lib/modular/modules";
     import type { PatchFlowNode } from "$lib/modular/patchFlow";
@@ -24,7 +25,8 @@
 </script>
 
 <div
-    class="rounded-lg border bg-surface text-text-primary shadow-md select-none {data.type === 'scope'
+    class="rounded-lg border bg-surface text-text-primary shadow-md select-none {data.type === 'scope' ||
+    data.type === 'frequency'
         ? 'w-64'
         : 'min-w-[176px] max-w-[248px]'} {selected ? 'border-primary ring-2 ring-primary/30' : 'border-border'}"
 >
@@ -79,7 +81,7 @@
         </div>
     {/if}
 
-    {#if data.type === "gate" || data.type === "scope" || enumParams.length > 0 || numberParams.length > 0}
+    {#if data.type === "gate" || data.type === "scope" || data.type === "frequency" || enumParams.length > 0 || numberParams.length > 0}
         <div class="nodrag nopan nowheel p-2.5 flex flex-col gap-2.5">
             {#if data.type === "gate"}
                 <GateButton
@@ -91,9 +93,13 @@
                         (active) => ctx.setGate(id, active)
                     }
                 />
-            {:else if data.type === "scope"}
+            {:else if data.type === "scope" || data.type === "frequency"}
                 <div class="rounded border border-border overflow-hidden bg-surface">
-                    <Scope frameless inputNode={ctx.getAudioNode(id)} />
+                    {#if data.type === "scope"}
+                        <Scope frameless inputNode={ctx.getAudioNode(id)} />
+                    {:else}
+                        <Frequency frameless inputNode={ctx.getAudioNode(id)} />
+                    {/if}
                 </div>
             {/if}
 

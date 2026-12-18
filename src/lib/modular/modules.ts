@@ -260,6 +260,14 @@ export const MODULES: Readonly<Record<ModuleType, ModuleDef>> = {
         outputs: [{ id: "out", kind: "audio", label: "Thru" }],
         params: {}
     },
+    frequency: {
+        type: "frequency",
+        label: "Frequency",
+        idPrefix: "freq",
+        inputs: [{ id: "in", kind: "audio", label: "In" }],
+        outputs: [{ id: "out", kind: "audio", label: "Thru" }],
+        params: {}
+    },
     output: {
         type: "output",
         label: "Output",

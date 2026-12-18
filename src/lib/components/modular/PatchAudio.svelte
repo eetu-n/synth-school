@@ -148,8 +148,10 @@
         };
     });
 
-    const hasScope = $derived(patch.nodes.some((n) => n.type === "scope"));
-    const silentSink = useSilentSink("modular_scope_sink", () => hasScope);
+    const hasVisualizer = $derived(
+        patch.nodes.some((n) => n.type === "scope" || n.type === "frequency")
+    );
+    const silentSink = useSilentSink("modular_viz_sink", () => hasVisualizer);
 
     function getAudioOutputs(node: PatchNodeSpec): RoutedAudioNode[] {
         const targets: RoutedAudioNode[] = [];
@@ -159,7 +161,7 @@
                 targets.push(target);
             }
         }
-        if (node.type === "scope" && silentSink.current) {
+        if ((node.type === "scope" || node.type === "frequency") && silentSink.current) {
             targets.push(silentSink.current);
         }
         return targets;
@@ -272,7 +274,7 @@
                 (instance) => setAutomationNode(node.id, instance)
             }
         />
-    {:else if node.type === "scope"}
+    {:else if node.type === "scope" || node.type === "frequency"}
         <Vca
             name={node.id}
             gain={1}

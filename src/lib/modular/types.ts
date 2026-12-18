@@ -43,6 +43,7 @@ export type ModuleType =
     | "gate"
     | "envelope"
     | "scope"
+    | "frequency"
     | "output";
 
 export interface ModuleDef {

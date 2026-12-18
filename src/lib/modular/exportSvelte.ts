@@ -60,7 +60,8 @@ const COMPONENT_IMPORTS: Record<string, string> = {
     Envelope: 'import Envelope from "$lib/components/audio/nodes/Envelope.svelte";',
     CvGain: 'import CvGain from "$lib/components/audio/nodes/CvGain.svelte";',
     GateButton: 'import GateButton from "$lib/components/ui/inputs/GateButton.svelte";',
-    Scope: 'import Scope from "$lib/components/ui/viz/Scope.svelte";'
+    Scope: 'import Scope from "$lib/components/ui/viz/Scope.svelte";',
+    Frequency: 'import Frequency from "$lib/components/ui/viz/Frequency.svelte";'
 };
 
 /**
@@ -105,18 +106,18 @@ export function patchToSvelte(patch: SynthPatch): string {
         }
     }
 
-    // Output modules with volume === 1 don't need a wrapper VCA; single-input terminal scopes read upstream directly.
+    // Output modules with volume === 1 don't need a wrapper VCA; single-input terminal visualizers read upstream directly.
     const elidedOutputIds = new Set<string>();
-    const elidedScopeSource = new Map<string, string>();
+    const elidedVizSource = new Map<string, string>();
     for (const node of patch.nodes) {
         const params = paramsMap.get(node.id)!;
         if (node.type === "output" && Number(params.volume) === 1) {
             elidedOutputIds.add(node.id);
-        } else if (node.type === "scope") {
+        } else if (node.type === "scope" || node.type === "frequency") {
             const outgoing = audioOutTargets.get(node.id) ?? [];
             const incoming = audioInSources.get(node.id) ?? [];
             if (outgoing.length === 0 && !cvOutSources.has(node.id) && incoming.length === 1) {
-                elidedScopeSource.set(node.id, incoming[0]);
+                elidedVizSource.set(node.id, incoming[0]);
             }
         }
     }
@@ -165,7 +166,7 @@ export function patchToSvelte(patch: SynthPatch): string {
     const hasOutputNode = patch.nodes.some((n) => n.type === "output");
 
     function audioExprForNode(nodeId: string): string | null {
-        if (elidedScopeSource.has(nodeId)) return null;
+        if (elidedVizSource.has(nodeId)) return null;
         if (elidedOutputIds.has(nodeId)) return "outputNode";
         const node = nodeMap.get(nodeId);
         if (node) referencedNodeTypes.set(nodeId, node.type);
@@ -208,7 +209,7 @@ export function patchToSvelte(patch: SynthPatch): string {
         return `targetParam={[${items.join(", ")}]}`;
     }
 
-    for (const srcId of elidedScopeSource.values()) {
+    for (const srcId of elidedVizSource.values()) {
         const srcNode = nodeMap.get(srcId);
         if (srcNode) referencedNodeTypes.set(srcId, srcNode.type);
     }
@@ -302,17 +303,19 @@ export function patchToSvelte(patch: SynthPatch): string {
                 templateLines.push(`<Envelope ${attrs.join(" ")} />`);
                 break;
             }
-            case "scope": {
-                usedComponents.add("Scope");
-                const elidedSrc = elidedScopeSource.get(node.id);
+            case "scope":
+            case "frequency": {
+                const compName = node.type === "scope" ? "Scope" : "Frequency";
+                usedComponents.add(compName);
+                const elidedSrc = elidedVizSource.get(node.id);
                 if (elidedSrc) {
                     const srcVar = varNames.get(elidedSrc)!;
-                    templateLines.push(`<Scope inputNode={${srcVar}} />`);
+                    templateLines.push(`<${compName} inputNode={${srcVar}} />`);
                 } else {
                     usedComponents.add("Vca");
-                    referencedNodeTypes.set(node.id, "scope");
+                    referencedNodeTypes.set(node.id, node.type);
                     templateLines.push(`<Vca gain={1} bind:node={${v}} ${formatOutputProp(node.id)} />`);
-                    templateLines.push(`<Scope inputNode={${v}} />`);
+                    templateLines.push(`<${compName} inputNode={${v}} />`);
                 }
                 break;
             }
@@ -361,6 +364,7 @@ export function patchToSvelte(patch: SynthPatch): string {
         lfo: "LfoNode",
         envelope: "EnvelopeNode",
         scope: "VcaNode",
+        frequency: "VcaNode",
         output: "VcaNode"
     };
 

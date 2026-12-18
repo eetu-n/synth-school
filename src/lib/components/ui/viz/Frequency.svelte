@@ -7,11 +7,13 @@
     let { 
         inputNode = null,
         lineData,
-        bandRegions
+        bandRegions,
+        frameless = false
     }: { 
         inputNode?: RoutedAudioNode | null,
         lineData?: { f: number, value: number }[],
-        bandRegions?: { startF: number, endF: number, label: string }[]
+        bandRegions?: { startF: number, endF: number, label: string }[],
+        frameless?: boolean
     } = $props();
 
     let canvas = $state<HTMLCanvasElement | null>(null);
@@ -257,8 +259,13 @@
     });
 </script>
 
-<div class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col">
-    <div class="w-full aspect-[2/1] relative mb-2" bind:clientWidth={w} bind:clientHeight={h}>
+{#snippet chartView()}
+    <div
+        class="w-full aspect-[2/1] relative"
+        class:mb-2={!frameless}
+        bind:clientWidth={w}
+        bind:clientHeight={h}
+    >
         <canvas 
             bind:this={canvas} 
             width={Math.floor(w * dpr.current)} 
@@ -269,7 +276,10 @@
     </div>
     
     <!-- Frequency Labels -->
-    <div class="relative w-full h-4 px-0 select-none overflow-hidden">
+    <div
+        class="relative w-full h-4 px-0 select-none overflow-hidden"
+        class:my-1={frameless}
+    >
         {#each labels as label}
             <div 
                 class="absolute top-0 -translate-x-1/2 text-[10px] font-bold text-text-secondary uppercase tracking-tight"
@@ -279,4 +289,12 @@
             </div>
         {/each}
     </div>
-</div>
+{/snippet}
+
+{#if frameless}
+    {@render chartView()}
+{:else}
+    <div class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col">
+        {@render chartView()}
+    </div>
+{/if}

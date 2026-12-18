@@ -17,6 +17,7 @@
         type OnReconnectStart
     } from "@xyflow/svelte";
     import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
+    import Frequency from "$lib/components/ui/viz/Frequency.svelte";
     import Scope from "$lib/components/ui/viz/Scope.svelte";
     import { DEFAULT_PATCH } from "$lib/modular/defaultPatch";
     import { patchToSvelte } from "$lib/modular/exportSvelte";
@@ -329,6 +330,9 @@
                 </span>
                 <div class="rounded-lg border border-border overflow-hidden bg-surface">
                     <Scope frameless inputNode={outputBus} />
+                </div>
+                <div class="rounded-lg border border-border overflow-hidden bg-surface">
+                    <Frequency frameless inputNode={outputBus} />
                 </div>
             </div>
 
