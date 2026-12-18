@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { useAutomationNode } from "$lib/audio/framework/useAutomationNode.svelte";
+    import { useAutomationNode, type AudioParamTargets } from "$lib/audio/framework/useAutomationNode.svelte";
     import LfoNode from "$lib/audio/nodes/LfoNode";
     import type { OscWaveform } from "$lib/audio/nodes/OscNode";
 
@@ -17,7 +17,7 @@
         rate?: number;
         interval?: [number, number];
         sync?: boolean;
-        targetParam?: AudioParam | null;
+        targetParam?: AudioParamTargets;
         node?: LfoNode | null;
     } = $props();
 

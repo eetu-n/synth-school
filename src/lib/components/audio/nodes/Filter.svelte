@@ -2,7 +2,7 @@
     import type { Snippet } from "svelte";
     import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
     import { setAudioOutput } from "$lib/audio/framework/audioOutputContext";
-    import { useAudioNode } from "$lib/audio/framework/useAudioNode.svelte";
+    import { useAudioNode, type AudioNodeTargets } from "$lib/audio/framework/useAudioNode.svelte";
     import CascadingFilterNode from "$lib/audio/nodes/CascadingFilterNode";
     import type { FilterType } from "$lib/audio/nodes/FilterResponseAnalyzer";
     import type Sequencer from "$lib/audio/sequencer";
@@ -33,7 +33,7 @@
         midiFollow?: boolean | number;
         midiFollowRef?: number;
         inputNode?: RoutedAudioNode | null;
-        outputNode?: RoutedAudioNode | null;
+        outputNode?: AudioNodeTargets;
         node?: CascadingFilterNode | null;
         lineData?: { f: number; value: number }[];
         children?: Snippet;

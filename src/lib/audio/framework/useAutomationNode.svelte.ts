@@ -18,8 +18,11 @@ export function getAutomationSources(param: AudioParam | null | undefined): Auto
     return param ? AutomationNode.getSources(param) : [];
 }
 
+export type AudioParamTarget = AudioParam | null | undefined;
+export type AudioParamTargets = AudioParamTarget | readonly AudioParamTarget[];
+
 export interface UseAutomationNodeOptions {
-    targetParam?: () => AudioParam | null | undefined;
+    targetParam?: () => AudioParamTargets;
     enabled?: () => boolean;
 }
 
@@ -33,7 +36,7 @@ export interface UseAutomationNodeOptions {
  */
 export function useAutomationNode<T extends AutomationNode>(
     factory: (context: AudioContext) => T | null | Promise<T | null>,
-    targetParamOrOptions?: (() => AudioParam | null | undefined) | UseAutomationNodeOptions
+    targetParamOrOptions?: (() => AudioParamTargets) | UseAutomationNodeOptions
 ) {
     const options =
         typeof targetParamOrOptions === "function"
@@ -45,15 +48,56 @@ export function useAutomationNode<T extends AutomationNode>(
     const nodeRef = useContextNode(factory, { enabled: options?.enabled });
 
     if (getTarget) {
-        const resolvedTarget = $derived(getTarget());
+        const resolvedTargets = $derived.by(() => {
+            const raw = getTarget();
+            if (!raw) return [];
+            const list = Array.isArray(raw) ? raw : [raw];
+            return list.filter((p): p is AudioParam => p != null);
+        });
+
+        let activeNode: AutomationNode | null = null;
+        const connected = new Set<AudioParam>();
 
         $effect(() => {
-            const currentTarget = resolvedTarget;
             const currentNode = nodeRef.current;
-            if (currentNode && currentTarget) {
-                currentNode.connect(currentTarget);
-                return () => currentNode.disconnect(currentTarget);
+            const nextTargets = new Set(resolvedTargets);
+
+            if (activeNode !== currentNode) {
+                if (activeNode) {
+                    for (const param of connected) {
+                        activeNode.disconnect(param);
+                    }
+                }
+                connected.clear();
+                activeNode = currentNode;
             }
+
+            if (!currentNode) return;
+
+            for (const param of connected) {
+                if (!nextTargets.has(param)) {
+                    currentNode.disconnect(param);
+                    connected.delete(param);
+                }
+            }
+            for (const param of nextTargets) {
+                if (!connected.has(param)) {
+                    currentNode.connect(param);
+                    connected.add(param);
+                }
+            }
+        });
+
+        $effect(() => {
+            return () => {
+                if (activeNode) {
+                    for (const param of connected) {
+                        activeNode.disconnect(param);
+                    }
+                }
+                connected.clear();
+                activeNode = null;
+            };
         });
     }
 

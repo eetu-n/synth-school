@@ -8,12 +8,14 @@
         inputNode?: RoutedAudioNode | null;
         scale?: number;
         scaleFactor?: number;
+        frameless?: boolean;
     }
 
     let { 
         inputNode = null,
         scale = 2,
         scaleFactor,
+        frameless = false,
     }: Props = $props();
 
     const effectiveScale = $derived(scaleFactor ?? scale);
@@ -233,7 +235,7 @@
     });
 </script>
 
-<div class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col">
+{#snippet canvasView()}
     <div class="w-full aspect-[2/1] relative" bind:clientWidth={w} bind:clientHeight={h}>
         <canvas
             bind:this={canvas}
@@ -243,4 +245,12 @@
             class="block"
         ></canvas>
     </div>
-</div>
+{/snippet}
+
+{#if frameless}
+    {@render canvasView()}
+{:else}
+    <div class="bg-surface rounded-xl shadow-sm border border-border p-6 my-4 w-full max-w-3xl mx-auto flex flex-col">
+        {@render canvasView()}
+    </div>
+{/if}

@@ -1,17 +1,18 @@
 <script lang="ts">
-    import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-    import { useAudioNode } from "$lib/audio/framework/useAudioNode.svelte";
+    import { useAudioNode, type AudioNodeTargets } from "$lib/audio/framework/useAudioNode.svelte";
     import NoiseNode from "$lib/audio/nodes/NoiseNode";
 
     let {
         name = "noise",
         playing = false,
+        gain,
         outputNode,
         node = $bindable<NoiseNode | null>(null)
     }: {
         name?: string;
         playing?: boolean;
-        outputNode?: RoutedAudioNode | null;
+        gain?: number;
+        outputNode?: AudioNodeTargets;
         node?: NoiseNode | null;
     } = $props();
 
@@ -22,6 +23,10 @@
     });
 
     $effect(() => {
-        audio.current?.setPlaying(playing);
+        if (gain !== undefined) {
+            audio.current?.setGain(gain);
+        } else {
+            audio.current?.setPlaying(playing);
+        }
     });
 </script>

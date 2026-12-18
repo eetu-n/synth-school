@@ -1,6 +1,5 @@
 <script lang="ts">
-    import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
-    import { useAudioNode } from "$lib/audio/framework/useAudioNode.svelte";
+    import { useAudioNode, type AudioNodeTargets } from "$lib/audio/framework/useAudioNode.svelte";
     import OscNode, { type OscWaveform } from "$lib/audio/nodes/OscNode";
 
     let {
@@ -17,7 +16,7 @@
         frequency?: number;
         detune?: number;
         periodicWave?: PeriodicWave | null;
-        outputNode?: RoutedAudioNode | null;
+        outputNode?: AudioNodeTargets;
         node?: OscNode | null;
     } = $props();
 

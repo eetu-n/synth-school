@@ -2,9 +2,12 @@ import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
 import { getAudioOutput } from "$lib/audio/framework/audioOutputContext";
 import { useContextNode } from "$lib/audio/framework/useContextNode.svelte";
 
+export type AudioNodeTarget = RoutedAudioNode | null | undefined;
+export type AudioNodeTargets = AudioNodeTarget | readonly AudioNodeTarget[];
+
 export interface UseAudioNodeOptions {
     inputNode?: () => RoutedAudioNode | null | undefined;
-    outputNode?: () => RoutedAudioNode | null | undefined;
+    outputNode?: () => AudioNodeTargets;
     enabled?: () => boolean;
 }
 
@@ -18,7 +21,7 @@ export interface UseAudioNodeOptions {
  */
 export function useAudioNode<T extends RoutedAudioNode>(
     factory: (context: AudioContext) => T | null | Promise<T | null>,
-    outputNodeOrOptions?: (() => RoutedAudioNode | null | undefined) | UseAudioNodeOptions
+    outputNodeOrOptions?: (() => AudioNodeTargets) | UseAudioNodeOptions
 ) {
     const options =
         typeof outputNodeOrOptions === "function"
@@ -45,18 +48,57 @@ export function useAudioNode<T extends RoutedAudioNode>(
     }
 
     if (getOutput || contextOutput) {
-        const resolvedOutput = $derived.by(() => {
+        const resolvedOutputs = $derived.by(() => {
             const explicitOutput = getOutput ? getOutput() : undefined;
-            return explicitOutput !== undefined ? explicitOutput : contextOutput?.();
+            const raw = explicitOutput !== undefined ? explicitOutput : contextOutput?.();
+            if (!raw) return [];
+            const list = Array.isArray(raw) ? raw : [raw];
+            return list.filter((n): n is RoutedAudioNode => n != null);
+        });
+
+        let activeNode: RoutedAudioNode | null = null;
+        const connected = new Set<RoutedAudioNode>();
+
+        $effect(() => {
+            const currentNode = nodeRef.current;
+            const nextTargets = new Set(resolvedOutputs);
+
+            if (activeNode !== currentNode) {
+                if (activeNode) {
+                    for (const target of connected) {
+                        activeNode.disconnect(target);
+                    }
+                }
+                connected.clear();
+                activeNode = currentNode;
+            }
+
+            if (!currentNode) return;
+
+            for (const target of connected) {
+                if (!nextTargets.has(target)) {
+                    currentNode.disconnect(target);
+                    connected.delete(target);
+                }
+            }
+            for (const target of nextTargets) {
+                if (!connected.has(target)) {
+                    currentNode.connect(target);
+                    connected.add(target);
+                }
+            }
         });
 
         $effect(() => {
-            const currentOutput = resolvedOutput;
-            const currentNode = nodeRef.current;
-            if (currentNode && currentOutput) {
-                currentNode.connect(currentOutput);
-                return () => currentNode.disconnect(currentOutput);
-            }
+            return () => {
+                if (activeNode) {
+                    for (const target of connected) {
+                        activeNode.disconnect(target);
+                    }
+                }
+                connected.clear();
+                activeNode = null;
+            };
         });
     }
 

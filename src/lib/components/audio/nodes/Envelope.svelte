@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { useAutomationNode } from "$lib/audio/framework/useAutomationNode.svelte";
+    import { useAutomationNode, type AudioParamTargets } from "$lib/audio/framework/useAutomationNode.svelte";
     import EnvelopeNode from "$lib/audio/nodes/EnvelopeNode";
 
     let {
@@ -18,7 +18,7 @@
         sustain?: number;
         release?: number;
         gate?: boolean;
-        targetParam?: AudioParam | null;
+        targetParam?: AudioParamTargets;
         node?: EnvelopeNode | null;
     } = $props();
 

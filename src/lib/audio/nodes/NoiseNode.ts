@@ -36,14 +36,18 @@ export default class NoiseNode extends RoutedAudioNode<GainNode> {
         this.sourceNode = source;
     }
 
+    setGain(gain: number, smooth = true): void {
+        if (!this.audioNode) return;
+        setSmoothParam(this.audioNode.gain, Math.max(0, gain), this.context, smooth);
+    }
+
     /**
      * Smoothly toggles noise output between muted and active (`0.5` gain).
      *
      * @param playing - Whether noise should be audible.
      */
     setPlaying(playing: boolean): void {
-        if (!this.audioNode) return;
-        setSmoothParam(this.audioNode.gain, playing ? 0.5 : 0, this.context);
+        this.setGain(playing ? 0.5 : 0);
     }
 
     /**

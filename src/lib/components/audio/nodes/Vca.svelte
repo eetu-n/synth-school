@@ -2,7 +2,7 @@
     import type { Snippet } from "svelte";
     import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
     import { setAudioOutput } from "$lib/audio/framework/audioOutputContext";
-    import { useAudioNode } from "$lib/audio/framework/useAudioNode.svelte";
+    import { useAudioNode, type AudioNodeTargets } from "$lib/audio/framework/useAudioNode.svelte";
     import VcaNode from "$lib/audio/nodes/VcaNode";
 
     let {
@@ -16,7 +16,7 @@
         name?: string;
         gain?: number;
         inputNode?: RoutedAudioNode | null;
-        outputNode?: RoutedAudioNode | null;
+        outputNode?: AudioNodeTargets;
         node?: VcaNode | null;
         children?: Snippet;
     } = $props();
