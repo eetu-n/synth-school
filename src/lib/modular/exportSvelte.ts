@@ -76,6 +76,7 @@ export function patchToSvelte(patch: SynthPatch): string {
     const audioOutTargets = new Map<string, string[]>();
     const audioInSources = new Map<string, string[]>();
     const cvInSources = new Map<string, string[]>();
+    const cvOutSources = new Set<string>();
     const gateInSources = new Map<string, string[]>();
 
     for (const node of patch.nodes) {
@@ -94,6 +95,7 @@ export function patchToSvelte(patch: SynthPatch): string {
             audioOutTargets.get(src.nodeId)?.push(tgt.nodeId);
             audioInSources.get(tgt.nodeId)?.push(src.nodeId);
         } else if (kind === "cv") {
+            cvOutSources.add(src.nodeId);
             const key = `${tgt.nodeId}.${tgt.portId}`;
             const list = cvInSources.get(key) ?? [];
             list.push(src.nodeId);
@@ -113,7 +115,7 @@ export function patchToSvelte(patch: SynthPatch): string {
         } else if (node.type === "scope") {
             const outgoing = audioOutTargets.get(node.id) ?? [];
             const incoming = audioInSources.get(node.id) ?? [];
-            if (outgoing.length === 0 && incoming.length === 1) {
+            if (outgoing.length === 0 && !cvOutSources.has(node.id) && incoming.length === 1) {
                 elidedScopeSource.set(node.id, incoming[0]);
             }
         }
@@ -139,7 +141,10 @@ export function patchToSvelte(patch: SynthPatch): string {
         if (!targetNode || sourceIds.length === 0) continue;
 
         const depth = Number(paramsMap.get(targetId)?.[cvDepthKey[portId]] ?? 1);
-        if (sourceIds.length === 1 && depth === 1) {
+        const singleSourceType = sourceIds.length === 1 ? nodeMap.get(sourceIds[0])?.type : undefined;
+        const supportsDirectTarget = singleSourceType === "lfo" || singleSourceType === "envelope";
+
+        if (sourceIds.length === 1 && depth === 1 && supportsDirectTarget) {
             const srcId = sourceIds[0];
             const list = directModTargets.get(srcId) ?? [];
             list.push({ targetId, portId });
@@ -185,7 +190,10 @@ export function patchToSvelte(patch: SynthPatch): string {
 
     function formatParamExpr(targetId: string, portId: "pitch" | "cutoff" | "gain", inArray: boolean): string {
         const v = varNames.get(targetId)!;
-        if (portId === "pitch") return `${v}?.detuneParam`;
+        if (portId === "pitch") {
+            const fmMode = paramsMap.get(targetId)?.fmMode;
+            return fmMode === "linear" ? `${v}?.frequencyParam` : `${v}?.detuneParam`;
+        }
         if (portId === "gain") return `${v}?.gainParam`;
         return inArray ? `...(${v}?.detuneParams ?? [])` : `${v}?.detuneParams`;
     }

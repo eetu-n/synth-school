@@ -1,13 +1,12 @@
 <script lang="ts">
-    import type AutomationNode from "$lib/audio/framework/AutomationNode";
     import { useAutomationNode, type AudioParamTargets } from "$lib/audio/framework/useAutomationNode.svelte";
-    import CvGainNode from "$lib/audio/nodes/CvGainNode";
+    import CvGainNode, { type CvSourceNode } from "$lib/audio/nodes/CvGainNode";
 
-    type AutomationSourceTargets =
-        | AutomationNode
+    type CvSourceTargets =
+        | CvSourceNode
         | null
         | undefined
-        | readonly (AutomationNode | null | undefined)[];
+        | readonly (CvSourceNode | null | undefined)[];
 
     let {
         name = "cv_gain",
@@ -18,8 +17,8 @@
         node = $bindable<CvGainNode | null>(null)
     }: {
         name?: string;
-        source?: AutomationNode | null;
-        sources?: AutomationSourceTargets;
+        source?: CvSourceNode | null;
+        sources?: CvSourceTargets;
         gain?: number;
         targetParam?: AudioParamTargets;
         node?: CvGainNode | null;
@@ -31,11 +30,11 @@
         const raw = sources !== undefined ? sources : source;
         if (!raw) return [];
         const list = Array.isArray(raw) ? raw : [raw];
-        return list.filter((s): s is AutomationNode => s != null);
+        return list.filter((s): s is CvSourceNode => s != null);
     });
 
     let activeGain: CvGainNode | null = null;
-    const connectedSources = new Set<AutomationNode>();
+    const connectedSources = new Set<CvSourceNode>();
 
     $effect(() => {
         node = audio.current;

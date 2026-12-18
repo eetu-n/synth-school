@@ -1,12 +1,15 @@
 import AutomationNode from "$lib/audio/framework/AutomationNode";
+import type RoutedAudioNode from "$lib/audio/framework/RoutedAudioNode";
 import { initAudioParam, setSmoothParam } from "$lib/audio/framework/audioParam";
+
+export type CvSourceNode = AutomationNode | RoutedAudioNode;
 
 /**
  * Control-signal scaler (`AutomationNode`) backed by a `GainNode` for attenuating
  * or summing modulation sources before an `AudioParam`.
  */
 export default class CvGainNode extends AutomationNode<GainNode> {
-    private inputs = new Set<AutomationNode>();
+    private inputs = new Set<CvSourceNode>();
 
     constructor(name: string, context: AudioContext, initialGain = 1) {
         const gainNode = context.createGain();
@@ -19,13 +22,13 @@ export default class CvGainNode extends AutomationNode<GainNode> {
         setSmoothParam(this.audioNode.gain, value, this.context, smooth);
     }
 
-    connectFrom(source: AutomationNode): void {
+    connectFrom(source: CvSourceNode): void {
         if (!this.audioNode || !source.audioNode || this.inputs.has(source)) return;
         source.audioNode.connect(this.audioNode);
         this.inputs.add(source);
     }
 
-    disconnectFrom(source: AutomationNode): void {
+    disconnectFrom(source: CvSourceNode): void {
         if (!this.inputs.delete(source)) return;
         if (this.audioNode && source.audioNode) {
             try {

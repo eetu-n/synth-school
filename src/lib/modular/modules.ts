@@ -1,6 +1,7 @@
 import type {
     ModuleDef,
     ModuleType,
+    NumberParamDef,
     ParamDef,
     ParamValue,
     PortDef
@@ -25,6 +26,15 @@ export const MODULES: Readonly<Record<ModuleType, ModuleDef>> = {
                     { value: "square", label: "Sq" }
                 ]
             },
+            fmMode: {
+                kind: "enum",
+                label: "FM",
+                default: "exp",
+                options: [
+                    { value: "exp", label: "Exp" },
+                    { value: "linear", label: "Lin" }
+                ]
+            },
             frequency: {
                 kind: "number",
                 label: "Freq",
@@ -42,7 +52,14 @@ export const MODULES: Readonly<Record<ModuleType, ModuleDef>> = {
                 min: 0,
                 max: 2400,
                 step: 1,
-                unit: "ct"
+                unit: "ct",
+                unitByParam: {
+                    param: "fmMode",
+                    map: {
+                        exp: "ct",
+                        linear: "Hz"
+                    }
+                }
             }
         }
     },
@@ -314,4 +331,20 @@ export function getPortDef(
 ): PortDef | undefined {
     const list = direction === "input" ? MODULES[type].inputs : MODULES[type].outputs;
     return list.find((port) => port.id === portId);
+}
+
+/**
+ * Resolves the display unit for a numeric parameter, accounting for mode-dependent units.
+ */
+export function getParamUnit(
+    def: NumberParamDef,
+    params: Readonly<Record<string, ParamValue>>
+): string {
+    if (def.unitByParam) {
+        const mode = String(params[def.unitByParam.param] ?? "");
+        if (Object.hasOwn(def.unitByParam.map, mode)) {
+            return def.unitByParam.map[mode];
+        }
+    }
+    return def.unit ?? "";
 }

@@ -6,6 +6,7 @@
     import type { AudioParamTargets } from "$lib/audio/framework/useAutomationNode.svelte";
     import { useSilentSink } from "$lib/audio/framework/useSilentSink.svelte";
     import CascadingFilterNode from "$lib/audio/nodes/CascadingFilterNode";
+    import type { CvSourceNode } from "$lib/audio/nodes/CvGainNode";
     import type EnvelopeNode from "$lib/audio/nodes/EnvelopeNode";
     import type { FilterType } from "$lib/audio/nodes/FilterResponseAnalyzer";
     import type LfoNode from "$lib/audio/nodes/LfoNode";
@@ -169,10 +170,10 @@
         return sourceIds.some((id) => Boolean(gates[id]));
     }
 
-    function getCvSources(sourceIds: readonly string[]): AutomationNode[] {
+    function getCvSources(sourceIds: readonly string[]): CvSourceNode[] {
         return sourceIds
-            .map((id) => automationNodes[id])
-            .filter((n): n is AutomationNode => n != null);
+            .map((id) => automationNodes[id] ?? audioNodes[id])
+            .filter((n): n is CvSourceNode => n != null);
     }
 
     function getCvDepth(targetId: string, portId: CvPortId): number {
@@ -181,7 +182,11 @@
 
     function getCvTargetParam(targetId: string, portId: CvPortId): AudioParamTargets {
         const target = audioNodes[targetId];
-        if (portId === "pitch" && target instanceof OscNode) return target.detuneParam;
+        if (portId === "pitch" && target instanceof OscNode) {
+            return resolvedParams.get(targetId)?.fmMode === "linear"
+                ? target.frequencyParam
+                : target.detuneParam;
+        }
         if (portId === "cutoff" && target instanceof CascadingFilterNode) return target.detuneParams;
         if (portId === "gain" && target instanceof VcaNode) return target.gainParam;
         return null;

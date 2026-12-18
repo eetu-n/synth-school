@@ -12,7 +12,7 @@ export const DEFAULT_PATCH: SynthPatch = {
         {
             id: "osc1",
             type: "osc",
-            params: { waveform: "sawtooth", frequency: 220, pitchDepth: 100 },
+            params: { waveform: "sawtooth", fmMode: "exp", frequency: 220, pitchDepth: 100 },
             pos: [20, 20]
         },
         {

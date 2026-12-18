@@ -3,7 +3,7 @@
     import GateButton from "$lib/components/ui/inputs/GateButton.svelte";
     import Knob from "$lib/components/ui/inputs/Knob.svelte";
     import Scope from "$lib/components/ui/viz/Scope.svelte";
-    import { MODULES } from "$lib/modular/modules";
+    import { MODULES, getParamUnit } from "$lib/modular/modules";
     import type { PatchFlowNode } from "$lib/modular/patchFlow";
     import type { EnumParamDef, NumberParamDef } from "$lib/modular/types";
     import { getPatchContext } from "./patchContext";
@@ -130,7 +130,7 @@
                             max={paramDef.max}
                             step={paramDef.step ?? 0.01}
                             scale={paramDef.scale ?? "linear"}
-                            unit={paramDef.unit ?? ""}
+                            unit={getParamUnit(paramDef, data.params)}
                             defaultValue={paramDef.default}
                             bind:value={
                                 () => Number(data.params[key] ?? paramDef.default),

@@ -17,6 +17,7 @@ export interface NumberParamDef {
     step?: number;
     scale?: "linear" | "log" | "exp";
     unit?: string;
+    unitByParam?: { param: string; map: Readonly<Record<string, string>> };
 }
 
 export interface EnumOption {

@@ -26,8 +26,14 @@ export function formatPortRef(nodeId: string, portId: string): string {
     return `${nodeId}.${portId}`;
 }
 
+function resolvePortKind(sourceKind: PortKind, targetKind: PortKind): PortKind | null {
+    if (sourceKind === targetKind) return targetKind;
+    if (sourceKind === "audio" && targetKind === "cv") return "cv";
+    return null;
+}
+
 /**
- * Resolves the `PortKind` for a valid edge in `patch`, or `null` when endpoints mismatch or are missing.
+ * Resolves the effective `PortKind` for a valid edge in `patch`, or `null` when endpoints mismatch or are missing.
  */
 export function getEdgeKind(patch: SynthPatch, edge: PatchEdgeSpec): PortKind | null {
     const src = parsePortRef(edge[0]);
@@ -40,14 +46,14 @@ export function getEdgeKind(patch: SynthPatch, edge: PatchEdgeSpec): PortKind | 
 
     const srcPort = getPortDef(srcNode.type, src.portId, "output");
     const tgtPort = getPortDef(tgtNode.type, tgt.portId, "input");
-    if (!srcPort || !tgtPort || srcPort.kind !== tgtPort.kind) return null;
+    if (!srcPort || !tgtPort) return null;
 
-    return srcPort.kind;
+    return resolvePortKind(srcPort.kind, tgtPort.kind);
 }
 
 /**
  * Validates whether a new connection from `sourceRef` to `targetRef` is permitted in `patch`.
- * Rejects mismatched port kinds, duplicates, self-loops, and directed audio feedback cycles.
+ * Rejects incompatible port kinds, duplicates, self-loops, and directed audio/CV feedback cycles.
  */
 export function canConnect(patch: SynthPatch, sourceRef: string, targetRef: string): boolean {
     const src = parsePortRef(sourceRef);
@@ -60,23 +66,30 @@ export function canConnect(patch: SynthPatch, sourceRef: string, targetRef: stri
 
     const srcPort = getPortDef(srcNode.type, src.portId, "output");
     const tgtPort = getPortDef(tgtNode.type, tgt.portId, "input");
-    if (!srcPort || !tgtPort || srcPort.kind !== tgtPort.kind) return false;
+    if (!srcPort || !tgtPort) return false;
+
+    const edgeKind = resolvePortKind(srcPort.kind, tgtPort.kind);
+    if (!edgeKind) return false;
 
     if (patch.edges.some(([s, t]) => s === sourceRef && t === targetRef)) {
         return false;
     }
 
-    if (srcPort.kind === "audio" && reachesAudioNode(patch, tgt.nodeId, src.nodeId)) {
+    if (
+        (edgeKind === "audio" || edgeKind === "cv") &&
+        reachesSignalNode(patch, tgt.nodeId, src.nodeId)
+    ) {
         return false;
     }
 
     return true;
 }
 
-function reachesAudioNode(patch: SynthPatch, startId: string, goalId: string): boolean {
+function reachesSignalNode(patch: SynthPatch, startId: string, goalId: string): boolean {
     const adj = new Map<string, string[]>();
     for (const edge of patch.edges) {
-        if (getEdgeKind(patch, edge) !== "audio") continue;
+        const kind = getEdgeKind(patch, edge);
+        if (kind !== "audio" && kind !== "cv") continue;
         const src = parsePortRef(edge[0]);
         const tgt = parsePortRef(edge[1]);
         if (!src || !tgt) continue;
