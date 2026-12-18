@@ -30,7 +30,7 @@ export const MODULES: Readonly<Record<ModuleType, ModuleDef>> = {
                 label: "Freq",
                 default: 220,
                 min: 20,
-                max: 4000,
+                max: 20000,
                 step: 1,
                 scale: "log",
                 unit: "Hz"
@@ -173,7 +173,7 @@ export const MODULES: Readonly<Record<ModuleType, ModuleDef>> = {
                 label: "Rate",
                 default: 2,
                 min: 0.1,
-                max: 20,
+                max: 20000,
                 step: 0.1,
                 scale: "log",
                 unit: "Hz"
