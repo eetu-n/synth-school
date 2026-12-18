@@ -36,6 +36,7 @@ export type ParamDef = NumberParamDef | EnumParamDef;
 
 export type ModuleType =
     | "osc"
+    | "supersaw"
     | "noise"
     | "filter"
     | "vca"

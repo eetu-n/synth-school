@@ -12,6 +12,7 @@
     import type LfoNode from "$lib/audio/nodes/LfoNode";
     import type NoiseNode from "$lib/audio/nodes/NoiseNode";
     import OscNode, { type OscWaveform } from "$lib/audio/nodes/OscNode";
+    import SuperSawNode from "$lib/audio/nodes/SuperSawNode";
     import VcaNode from "$lib/audio/nodes/VcaNode";
     import CvGain from "$lib/components/audio/nodes/CvGain.svelte";
     import Envelope from "$lib/components/audio/nodes/Envelope.svelte";
@@ -19,6 +20,7 @@
     import Lfo from "$lib/components/audio/nodes/Lfo.svelte";
     import Noise from "$lib/components/audio/nodes/Noise.svelte";
     import Osc from "$lib/components/audio/nodes/Osc.svelte";
+    import SuperSaw from "$lib/components/audio/nodes/SuperSaw.svelte";
     import Vca from "$lib/components/audio/nodes/Vca.svelte";
     import { getEdgeKind, parsePortRef } from "$lib/modular/graph";
     import { resolveNodeParams } from "$lib/modular/modules";
@@ -184,7 +186,7 @@
 
     function getCvTargetParam(targetId: string, portId: CvPortId): AudioParamTargets {
         const target = audioNodes[targetId];
-        if (portId === "pitch" && target instanceof OscNode) {
+        if (portId === "pitch" && (target instanceof OscNode || target instanceof SuperSawNode)) {
             return resolvedParams.get(targetId)?.fmMode === "linear"
                 ? target.frequencyParam
                 : target.detuneParam;
@@ -212,6 +214,18 @@
             outputNode={getAudioOutputs(node)}
             bind:node={
                 () => (audioNodes[node.id] as OscNode | null) ?? null,
+                (instance) => setAudioNode(node.id, instance)
+            }
+        />
+    {:else if node.type === "supersaw"}
+        <SuperSaw
+            name={node.id}
+            frequency={Number(params.frequency)}
+            voices={Number(params.voices)}
+            spread={Number(params.spread)}
+            outputNode={getAudioOutputs(node)}
+            bind:node={
+                () => (audioNodes[node.id] as SuperSawNode | null) ?? null,
                 (instance) => setAudioNode(node.id, instance)
             }
         />

@@ -63,6 +63,67 @@ export const MODULES: Readonly<Record<ModuleType, ModuleDef>> = {
             }
         }
     },
+    supersaw: {
+        type: "supersaw",
+        label: "SuperSaw",
+        idPrefix: "saw",
+        inputs: [{ id: "pitch", kind: "cv", label: "Pitch" }],
+        outputs: [{ id: "out", kind: "audio", label: "Out" }],
+        params: {
+            fmMode: {
+                kind: "enum",
+                label: "FM",
+                default: "exp",
+                options: [
+                    { value: "exp", label: "Exp" },
+                    { value: "linear", label: "Lin" }
+                ]
+            },
+            frequency: {
+                kind: "number",
+                label: "Freq",
+                default: 220,
+                min: 20,
+                max: 20000,
+                step: 1,
+                scale: "log",
+                unit: "Hz"
+            },
+            voices: {
+                kind: "number",
+                label: "Voices",
+                default: 7,
+                min: 1,
+                max: 100,
+                step: 1
+            },
+            spread: {
+                kind: "number",
+                label: "Spread",
+                default: 25,
+                min: 0,
+                max: 100,
+                step: 1,
+                unit: "ct"
+            },
+            pitchDepth: {
+                kind: "number",
+                label: "Pitch CV",
+                default: 100,
+                min: 0,
+                max: 2400,
+                step: 1,
+                unit: "ct",
+                unitByParam: {
+                    param: "fmMode",
+                    map: {
+                        exp: "ct",
+                        linear: "Hz"
+                    }
+                }
+            }
+        }
+    },
     noise: {
         type: "noise",
         label: "Noise",

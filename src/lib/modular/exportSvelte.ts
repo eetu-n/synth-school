@@ -44,6 +44,7 @@ interface CvBinding {
 
 const NODE_TYPE_IMPORTS: Record<string, string> = {
     OscNode: 'import type OscNode from "$lib/audio/nodes/OscNode";',
+    SuperSawNode: 'import type SuperSawNode from "$lib/audio/nodes/SuperSawNode";',
     NoiseNode: 'import type NoiseNode from "$lib/audio/nodes/NoiseNode";',
     CascadingFilterNode: 'import type CascadingFilterNode from "$lib/audio/nodes/CascadingFilterNode";',
     VcaNode: 'import type VcaNode from "$lib/audio/nodes/VcaNode";',
@@ -53,6 +54,7 @@ const NODE_TYPE_IMPORTS: Record<string, string> = {
 
 const COMPONENT_IMPORTS: Record<string, string> = {
     Osc: 'import Osc from "$lib/components/audio/nodes/Osc.svelte";',
+    SuperSaw: 'import SuperSaw from "$lib/components/audio/nodes/SuperSaw.svelte";',
     Noise: 'import Noise from "$lib/components/audio/nodes/Noise.svelte";',
     Filter: 'import Filter from "$lib/components/audio/nodes/Filter.svelte";',
     Vca: 'import Vca from "$lib/components/audio/nodes/Vca.svelte";',
@@ -235,6 +237,18 @@ export function patchToSvelte(patch: SynthPatch): string {
                 templateLines.push(`<Osc ${attrs.join(" ")} />`);
                 break;
             }
+            case "supersaw": {
+                usedComponents.add("SuperSaw");
+                const attrs = [
+                    `frequency={${params.frequency}}`,
+                    `voices={${params.voices}}`,
+                    `spread={${params.spread}}`,
+                    bindAttr,
+                    formatOutputProp(node.id)
+                ].filter(Boolean);
+                templateLines.push(`<SuperSaw ${attrs.join(" ")} />`);
+                break;
+            }
             case "noise": {
                 usedComponents.add("Noise");
                 const attrs = [
@@ -358,6 +372,7 @@ export function patchToSvelte(patch: SynthPatch): string {
 
     const nodeClassByType: Partial<Record<ModuleType, string>> = {
         osc: "OscNode",
+        supersaw: "SuperSawNode",
         noise: "NoiseNode",
         filter: "CascadingFilterNode",
         vca: "VcaNode",

@@ -3,6 +3,7 @@
 Native Web Audio building-block nodes and filter analysis utilities:
 
 - `OscNode.ts`: Persistent `OscillatorNode` wrapper supporting built-in waveforms, `PeriodicWave`, smoothed live updates, and timeline scheduling.
+- `SuperSawNode.ts`: Multi-voice detuned sawtooth wrapper (`0..100` voices) with randomized detune spread and shared pitch/FM modulation.
 - `VcaNode.ts`: `GainNode` wrapper exposing a modulatable `gain` `AudioParam`.
 - `EnvelopeNode.ts`: `ConstantSourceNode`-backed ADSR control signal generator (`AutomationNode`) with JS-tracked segment evaluation for click-free retriggering.
 - `LfoNode.ts`: Low-frequency modulator (`AutomationNode`) mapping an `OscillatorNode` to a `[min, max]` control signal interval.
