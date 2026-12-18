@@ -1,5 +1,8 @@
 <script lang="ts">
-    import { onDestroy, untrack } from "svelte";
+    import { onDestroy, onMount, untrack } from "svelte";
+    import { browser } from "$app/environment";
+    import { replaceState } from "$app/navigation";
+    import { page } from "$app/stores";
     import "@xyflow/svelte/dist/style.css";
     import {
         Background,
@@ -32,6 +35,13 @@
         type PatchFlowNode
     } from "$lib/modular/patchFlow";
     import {
+        buildPatchHashUrl,
+        decodePatchFromHash,
+        encodePatch,
+        hasHashPatch,
+        removePatchFromHashUrl
+    } from "$lib/modular/sharePatch";
+    import {
         DEFAULT_PATCH_STORAGE_KEY,
         clearStoredPatch,
         loadStoredPatch,
@@ -50,14 +60,22 @@
     let {
         initialPatch = DEFAULT_PATCH,
         outputNode,
-        storageKey = DEFAULT_PATCH_STORAGE_KEY
+        storageKey = DEFAULT_PATCH_STORAGE_KEY,
+        enableUrlHash = true
     }: {
         initialPatch?: SynthPatch;
         outputNode?: RoutedAudioNode | null;
         storageKey?: string | null;
+        enableUrlHash?: boolean;
     } = $props();
 
+    const initialHasHash = untrack(
+        () => enableUrlHash && browser && hasHashPatch(window.location.hash)
+    );
     const initialFlow = untrack(() => {
+        if (initialHasHash) {
+            return { nodes: [], edges: [] };
+        }
         const stored = storageKey ? loadStoredPatch(storageKey) : null;
         return patchToFlow(stored ?? initialPatch);
     });
@@ -71,14 +89,19 @@
     let sidebarExpanded = $state(true);
     let showExport = $state(false);
     let copied = $state(false);
+    let shareCopied = $state(false);
 
     let addCount = 0;
     let copyTimer: ReturnType<typeof setTimeout> | null = null;
+    let shareCopyTimer: ReturnType<typeof setTimeout> | null = null;
     let saveTimer: ReturnType<typeof setTimeout> | null = null;
     let pendingSavePatch: SynthPatch | null = null;
     let skipNextSave = true;
     let reconnectingEdgeId: string | null = null;
     let reconnectSucceeded = false;
+    let hashLoadToken = 0;
+    let lastAppliedHash: string | null = null;
+    let isDestroyed = false;
 
     function cancelPendingSave() {
         if (saveTimer !== null) {
@@ -99,10 +122,63 @@
         pendingSavePatch = null;
     }
 
+    function clearPatchHash() {
+        if (!enableUrlHash || !browser) return;
+        const nextUrl = removePatchFromHashUrl(window.location.href);
+        if (nextUrl) {
+            replaceState(
+                nextUrl,
+                untrack(() => $page.state)
+            );
+        }
+        lastAppliedHash = null;
+    }
+
+    async function applyHashPatch(hash: string, fallbackToDefault: boolean) {
+        const token = ++hashLoadToken;
+        const decoded = await decodePatchFromHash(hash);
+        if (token !== hashLoadToken || isDestroyed) return;
+
+        if (decoded) {
+            cancelPendingSave();
+            skipNextSave = true;
+            lastAppliedHash = hash;
+            const flow = patchToFlow(decoded);
+            nodes = flow.nodes;
+            edges = flow.edges;
+            gates = {};
+            midiNotes = {};
+            addCount = 0;
+        } else {
+            clearPatchHash();
+            if (fallbackToDefault) {
+                skipNextSave = true;
+                const stored = storageKey ? loadStoredPatch(storageKey) : null;
+                const flow = patchToFlow(stored ?? initialPatch);
+                nodes = flow.nodes;
+                edges = flow.edges;
+                gates = {};
+                midiNotes = {};
+                addCount = 0;
+            }
+        }
+    }
+
+    onMount(() => {
+        if (initialHasHash) {
+            void applyHashPatch(window.location.hash, true);
+        }
+    });
+
     onDestroy(() => {
+        isDestroyed = true;
         if (copyTimer !== null) {
             clearTimeout(copyTimer);
             copyTimer = null;
+        }
+        if (shareCopyTimer !== null) {
+            clearTimeout(shareCopyTimer);
+            shareCopyTimer = null;
         }
         flushPendingSave();
     });
@@ -113,11 +189,12 @@
     $effect(() => {
         const currentPatch = patch;
         const key = storageKey;
-        if (!key) return;
         if (skipNextSave) {
             skipNextSave = false;
             return;
         }
+        untrack(() => clearPatchHash());
+        if (!key) return;
         pendingSavePatch = currentPatch;
         if (saveTimer !== null) {
             clearTimeout(saveTimer);
@@ -298,6 +375,7 @@
         if (storageKey) {
             clearStoredPatch(storageKey);
         }
+        clearPatchHash();
         const flow = patchToFlow(initialPatch);
         nodes = flow.nodes;
         edges = flow.edges;
@@ -307,11 +385,41 @@
     }
 
     function clearPatch() {
+        clearPatchHash();
         nodes = [];
         edges = [];
         gates = {};
         midiNotes = {};
         addCount = 0;
+    }
+
+    async function sharePatch() {
+        if (!browser) return;
+        try {
+            const encoded = await encodePatch(patch);
+            if (isDestroyed) return;
+            const url = buildPatchHashUrl(window.location.href, encoded);
+            if (enableUrlHash) {
+                lastAppliedHash = url.hash;
+                replaceState(url, $page.state);
+            }
+            await navigator.clipboard.writeText(url.toString());
+            shareCopied = true;
+            if (shareCopyTimer !== null) clearTimeout(shareCopyTimer);
+            shareCopyTimer = setTimeout(() => {
+                shareCopyTimer = null;
+                shareCopied = false;
+            }, 1500);
+        } catch {
+            shareCopied = false;
+        }
+    }
+
+    function handleHashChange() {
+        if (!enableUrlHash || !browser) return;
+        const currentHash = window.location.hash;
+        if (!hasHashPatch(currentHash) || currentHash === lastAppliedHash) return;
+        void applyHashPatch(currentHash, false);
     }
 
     function openExport() {
@@ -345,6 +453,7 @@
             closeExport();
         }
     }}
+    onhashchange={handleHashChange}
     onpagehide={flushPendingSave}
 />
 
@@ -362,6 +471,9 @@
         <div class="flex items-center gap-1.5">
             <button type="button" class="btn btn-xs" onclick={resetPatch}>Reset</button>
             <button type="button" class="btn btn-xs" onclick={clearPatch}>Clear</button>
+            <button type="button" class="btn btn-xs" onclick={sharePatch}>
+                {shareCopied ? "Copied" : "Share"}
+            </button>
             <button type="button" class="btn btn-xs btn-primary" onclick={openExport}>
                 Export Svelte
             </button>
