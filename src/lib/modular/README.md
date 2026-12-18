@@ -7,6 +7,7 @@ Domain model, graph validation, `@xyflow/svelte` adapter, and Svelte 5 code expo
 - `graph.ts`: Connection validation (`canConnect`) allowing matching port kinds and `audio -> cv` routing while rejecting self-loops, duplicates, and directed audio/CV feedback cycles.
 - `patchFlow.ts`: Bidirectional conversion between `SynthPatch` and `@xyflow/svelte` nodes and edges (`patchToFlow`, `flowToPatch`).
 - `exportSvelte.ts`: Generates standalone Svelte 5 component markup (`patchToSvelte`) using native `$lib/components/audio/nodes/*` components.
+- `storage.ts`: `localStorage` patch persistence (`loadStoredPatch`, `saveStoredPatch`, `clearStoredPatch`) with schema/graph sanitization.
 - `defaultPatch.ts`: Initial playable subtractive patch (`DEFAULT_PATCH`) loaded on `/sandbox`.
 
 UI components and the reactive Svelte-native audio runtime live in `src/lib/components/modular/` (`ModularSynth.svelte`, `PatchAudio.svelte`, `PatchModuleNode.svelte`, `PatchEdge.svelte`, `patchContext.ts`), rendered on `/sandbox`.

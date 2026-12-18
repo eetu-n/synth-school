@@ -31,6 +31,12 @@
         type PatchFlowEdge,
         type PatchFlowNode
     } from "$lib/modular/patchFlow";
+    import {
+        DEFAULT_PATCH_STORAGE_KEY,
+        clearStoredPatch,
+        loadStoredPatch,
+        saveStoredPatch
+    } from "$lib/modular/storage";
     import type { ModuleType, ParamValue, SynthPatch } from "$lib/modular/types";
     import { themeState } from "$lib/utils/theme.svelte";
     import PatchAudio from "./PatchAudio.svelte";
@@ -38,15 +44,22 @@
     import PatchModuleNode from "./PatchModuleNode.svelte";
     import { setPatchContext } from "./patchContext";
 
+    const SAVE_DEBOUNCE_MS = 200;
+
     let {
         initialPatch = DEFAULT_PATCH,
-        outputNode
+        outputNode,
+        storageKey = DEFAULT_PATCH_STORAGE_KEY
     }: {
         initialPatch?: SynthPatch;
         outputNode?: RoutedAudioNode | null;
+        storageKey?: string | null;
     } = $props();
 
-    const initialFlow = untrack(() => patchToFlow(initialPatch));
+    const initialFlow = untrack(() => {
+        const stored = storageKey ? loadStoredPatch(storageKey) : null;
+        return patchToFlow(stored ?? initialPatch);
+    });
 
     let nodes = $state.raw<PatchFlowNode[]>(initialFlow.nodes);
     let edges = $state.raw<PatchFlowEdge[]>(initialFlow.edges);
@@ -58,18 +71,63 @@
 
     let addCount = 0;
     let copyTimer: ReturnType<typeof setTimeout> | null = null;
+    let saveTimer: ReturnType<typeof setTimeout> | null = null;
+    let pendingSavePatch: SynthPatch | null = null;
+    let skipNextSave = true;
     let reconnectingEdgeId: string | null = null;
     let reconnectSucceeded = false;
+
+    function cancelPendingSave() {
+        if (saveTimer !== null) {
+            clearTimeout(saveTimer);
+            saveTimer = null;
+        }
+        pendingSavePatch = null;
+    }
+
+    function flushPendingSave() {
+        if (saveTimer !== null) {
+            clearTimeout(saveTimer);
+            saveTimer = null;
+        }
+        if (pendingSavePatch && storageKey) {
+            saveStoredPatch(pendingSavePatch, storageKey);
+        }
+        pendingSavePatch = null;
+    }
 
     onDestroy(() => {
         if (copyTimer !== null) {
             clearTimeout(copyTimer);
             copyTimer = null;
         }
+        flushPendingSave();
     });
 
     const patch = $derived(flowToPatch(nodes, edges));
     const exportedSvelte = $derived(showExport ? patchToSvelte(patch) : "");
+
+    $effect(() => {
+        const currentPatch = patch;
+        const key = storageKey;
+        if (!key) return;
+        if (skipNextSave) {
+            skipNextSave = false;
+            return;
+        }
+        pendingSavePatch = currentPatch;
+        if (saveTimer !== null) {
+            clearTimeout(saveTimer);
+        }
+        saveTimer = setTimeout(() => {
+            saveTimer = null;
+            const toSave = pendingSavePatch;
+            pendingSavePatch = null;
+            if (toSave) {
+                saveStoredPatch(toSave, key);
+            }
+        }, SAVE_DEBOUNCE_MS);
+    });
 
     const nodeTypes: NodeTypes = {
         module: PatchModuleNode
@@ -229,6 +287,11 @@
     }
 
     function resetPatch() {
+        cancelPendingSave();
+        skipNextSave = true;
+        if (storageKey) {
+            clearStoredPatch(storageKey);
+        }
         const flow = patchToFlow(initialPatch);
         nodes = flow.nodes;
         edges = flow.edges;
@@ -274,6 +337,7 @@
             closeExport();
         }
     }}
+    onpagehide={flushPendingSave}
 />
 
 <PatchAudio {patch} {gates} {outputNode} bind:audioNodes bind:outputBus />
