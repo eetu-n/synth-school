@@ -6,6 +6,7 @@ export interface PatchContext {
     getAudioNode: (id: string) => RoutedAudioNode | null;
     getGate: (id: string) => boolean;
     setGate: (id: string, active: boolean) => void;
+    getMidiNote: (id: string) => number | null;
     updateParam: (id: string, key: string, value: ParamValue) => void;
     deleteNode: (id: string) => void;
 }

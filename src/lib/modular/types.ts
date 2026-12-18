@@ -32,7 +32,13 @@ export interface EnumParamDef {
     options: readonly EnumOption[];
 }
 
-export type ParamDef = NumberParamDef | EnumParamDef;
+export interface StringParamDef {
+    kind: "string";
+    label: string;
+    default: string;
+}
+
+export type ParamDef = NumberParamDef | EnumParamDef | StringParamDef;
 
 export type ModuleType =
     | "osc"
@@ -42,6 +48,7 @@ export type ModuleType =
     | "vca"
     | "lfo"
     | "gate"
+    | "midi"
     | "envelope"
     | "scope"
     | "frequency"

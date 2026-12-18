@@ -65,6 +65,7 @@
     let nodes = $state.raw<PatchFlowNode[]>(initialFlow.nodes);
     let edges = $state.raw<PatchFlowEdge[]>(initialFlow.edges);
     let gates = $state<Record<string, boolean>>({});
+    let midiNotes = $state<Record<string, number | null>>({});
     let audioNodes = $state<Record<string, RoutedAudioNode | null>>({});
     let outputBus = $state<RoutedAudioNode | null>(null);
     let sidebarExpanded = $state(true);
@@ -145,6 +146,7 @@
         setGate: (id: string, active: boolean) => {
             gates[id] = active;
         },
+        getMidiNote: (id: string) => midiNotes[id] ?? null,
         updateParam: (id: string, key: string, value: ParamValue) => {
             nodes = nodes.map((node) =>
                 node.id === id
@@ -165,6 +167,7 @@
             nodes = nodes.filter((n) => n.id !== id);
             edges = edges.filter((e) => e.source !== id && e.target !== id);
             delete gates[id];
+            delete midiNotes[id];
         }
     });
 
@@ -270,6 +273,7 @@
     const handleDelete: OnDelete<PatchFlowNode, PatchFlowEdge> = ({ nodes: deletedNodes }) => {
         for (const node of deletedNodes) {
             delete gates[node.id];
+            delete midiNotes[node.id];
         }
     };
 
@@ -298,6 +302,7 @@
         nodes = flow.nodes;
         edges = flow.edges;
         gates = {};
+        midiNotes = {};
         addCount = 0;
     }
 
@@ -305,6 +310,7 @@
         nodes = [];
         edges = [];
         gates = {};
+        midiNotes = {};
         addCount = 0;
     }
 
@@ -342,7 +348,7 @@
     onpagehide={flushPendingSave}
 />
 
-<PatchAudio {patch} {gates} {outputNode} bind:audioNodes bind:outputBus />
+<PatchAudio {patch} bind:gates bind:midiNotes {outputNode} bind:audioNodes bind:outputBus />
 
 <div class="flex flex-col flex-grow min-h-0 h-full w-full bg-background text-text-primary">
     <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border bg-surface">

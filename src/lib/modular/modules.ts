@@ -12,7 +12,10 @@ export const MODULES: Readonly<Record<ModuleType, ModuleDef>> = {
         type: "osc",
         label: "Oscillator",
         idPrefix: "osc",
-        inputs: [{ id: "pitch", kind: "cv", label: "Pitch" }],
+        inputs: [
+            { id: "voct", kind: "cv", label: "V/Oct" },
+            { id: "pitch", kind: "cv", label: "Pitch" }
+        ],
         outputs: [{ id: "out", kind: "audio", label: "Out" }],
         params: {
             waveform: {
@@ -67,7 +70,10 @@ export const MODULES: Readonly<Record<ModuleType, ModuleDef>> = {
         type: "supersaw",
         label: "SuperSaw",
         idPrefix: "saw",
-        inputs: [{ id: "pitch", kind: "cv", label: "Pitch" }],
+        inputs: [
+            { id: "voct", kind: "cv", label: "V/Oct" },
+            { id: "pitch", kind: "cv", label: "Pitch" }
+        ],
         outputs: [{ id: "out", kind: "audio", label: "Out" }],
         params: {
             fmMode: {
@@ -266,6 +272,32 @@ export const MODULES: Readonly<Record<ModuleType, ModuleDef>> = {
         outputs: [{ id: "out", kind: "gate", label: "Gate" }],
         params: {}
     },
+    midi: {
+        type: "midi",
+        label: "MIDI",
+        idPrefix: "midi",
+        inputs: [],
+        outputs: [
+            { id: "pitch", kind: "cv", label: "V/Oct" },
+            { id: "gate", kind: "gate", label: "Gate" },
+            { id: "vel", kind: "cv", label: "Vel" }
+        ],
+        params: {
+            device: {
+                kind: "string",
+                label: "Input",
+                default: "all"
+            },
+            channel: {
+                kind: "number",
+                label: "Ch",
+                default: 0,
+                min: 0,
+                max: 16,
+                step: 1
+            }
+        }
+    },
     envelope: {
         type: "envelope",
         label: "Envelope",
@@ -355,6 +387,9 @@ function normalizeParamValue(def: ParamDef, raw: unknown): ParamValue {
         const n = typeof raw === "number" ? raw : Number.NaN;
         if (!Number.isFinite(n)) return def.default;
         return Math.min(def.max, Math.max(def.min, n));
+    }
+    if (def.kind === "string") {
+        return typeof raw === "string" ? raw : def.default;
     }
     return def.options.some((opt) => opt.value === raw) ? (raw as ParamValue) : def.default;
 }

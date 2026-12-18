@@ -1,6 +1,6 @@
 import { getEdgeKind, parsePortRef } from "./graph";
 import { resolveNodeParams } from "./modules";
-import type { ModuleType, ParamValue, SynthPatch } from "./types";
+import type { ModuleType, ParamValue, PortRef, SynthPatch } from "./types";
 
 const RESERVED_IDENTIFIERS = new Set([
     "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete",
@@ -10,11 +10,11 @@ const RESERVED_IDENTIFIERS = new Set([
     "implements", "interface", "package", "private", "protected", "public", "static", "outputNode"
 ]);
 
-function makeUniqueIdentifierMap(ids: readonly string[]): Map<string, string> {
+function createIdentifierAllocator(ids: readonly string[]) {
     const used = new Set<string>(RESERVED_IDENTIFIERS);
-    const result = new Map<string, string>();
+    const nodeVars = new Map<string, string>();
 
-    for (const raw of ids) {
+    function alloc(raw: string): string {
         let base = raw.replace(/[^a-zA-Z0-9_$]/g, "_");
         if (!base || /^[0-9]/.test(base) || RESERVED_IDENTIFIERS.has(base)) {
             base = `_${base}`;
@@ -25,20 +25,26 @@ function makeUniqueIdentifierMap(ids: readonly string[]): Map<string, string> {
             candidate = `${base}_${suffix++}`;
         }
         used.add(candidate);
-        result.set(raw, candidate);
+        return candidate;
     }
 
-    return result;
+    for (const id of ids) {
+        nodeVars.set(id, alloc(id));
+    }
+
+    return { nodeVars, alloc };
 }
 
 function formatLiteral(value: ParamValue): string {
     return typeof value === "string" ? JSON.stringify(value) : String(value);
 }
 
+type CvTargetPortId = "voct" | "pitch" | "cutoff" | "gain";
+
 interface CvBinding {
     targetId: string;
-    portId: "pitch" | "cutoff" | "gain";
-    sourceIds: string[];
+    portId: CvTargetPortId;
+    sources: PortRef[];
     depth: number;
 }
 
@@ -49,7 +55,8 @@ const NODE_TYPE_IMPORTS: Record<string, string> = {
     CascadingFilterNode: 'import type CascadingFilterNode from "$lib/audio/nodes/CascadingFilterNode";',
     VcaNode: 'import type VcaNode from "$lib/audio/nodes/VcaNode";',
     LfoNode: 'import type LfoNode from "$lib/audio/nodes/LfoNode";',
-    EnvelopeNode: 'import type EnvelopeNode from "$lib/audio/nodes/EnvelopeNode";'
+    EnvelopeNode: 'import type EnvelopeNode from "$lib/audio/nodes/EnvelopeNode";',
+    ConstantCvNode: 'import type ConstantCvNode from "$lib/audio/nodes/ConstantCvNode";'
 };
 
 const COMPONENT_IMPORTS: Record<string, string> = {
@@ -60,6 +67,7 @@ const COMPONENT_IMPORTS: Record<string, string> = {
     Vca: 'import Vca from "$lib/components/audio/nodes/Vca.svelte";',
     Lfo: 'import Lfo from "$lib/components/audio/nodes/Lfo.svelte";',
     Envelope: 'import Envelope from "$lib/components/audio/nodes/Envelope.svelte";',
+    MidiInput: 'import MidiInput from "$lib/components/audio/nodes/MidiInput.svelte";',
     CvGain: 'import CvGain from "$lib/components/audio/nodes/CvGain.svelte";',
     GateButton: 'import GateButton from "$lib/components/ui/inputs/GateButton.svelte";',
     Scope: 'import Scope from "$lib/components/ui/viz/Scope.svelte";',
@@ -70,7 +78,7 @@ const COMPONENT_IMPORTS: Record<string, string> = {
  * Generates Svelte 5 component markup representing `patch` using native audio components.
  */
 export function patchToSvelte(patch: SynthPatch): string {
-    const varNames = makeUniqueIdentifierMap(patch.nodes.map((n) => n.id));
+    const { nodeVars: varNames, alloc } = createIdentifierAllocator(patch.nodes.map((n) => n.id));
     const nodeMap = new Map(patch.nodes.map((n) => [n.id, n]));
     const paramsMap = new Map(
         patch.nodes.map((n) => [n.id, resolveNodeParams(n.type, n.params)])
@@ -78,7 +86,7 @@ export function patchToSvelte(patch: SynthPatch): string {
 
     const audioOutTargets = new Map<string, string[]>();
     const audioInSources = new Map<string, string[]>();
-    const cvInSources = new Map<string, string[]>();
+    const cvInSources = new Map<string, PortRef[]>();
     const cvOutSources = new Set<string>();
     const gateInSources = new Map<string, string[]>();
 
@@ -101,7 +109,7 @@ export function patchToSvelte(patch: SynthPatch): string {
             cvOutSources.add(src.nodeId);
             const key = `${tgt.nodeId}.${tgt.portId}`;
             const list = cvInSources.get(key) ?? [];
-            list.push(src.nodeId);
+            list.push(src);
             cvInSources.set(key, list);
         } else if (kind === "gate") {
             gateInSources.get(tgt.nodeId)?.push(src.nodeId);
@@ -126,9 +134,21 @@ export function patchToSvelte(patch: SynthPatch): string {
 
     const usedComponents = new Set<string>();
     const referencedNodeTypes = new Map<string, ModuleType>();
-    const directModTargets = new Map<string, Array<{ targetId: string; portId: "pitch" | "cutoff" | "gain" }>>();
+    const directModTargets = new Map<string, Array<{ targetId: string; portId: CvTargetPortId }>>();
     const cvGainsToEmit: CvBinding[] = [];
     const referencedCvVars = new Set<string>();
+
+    const midiGateVars = new Map<string, string>();
+    const midiPitchVars = new Map<string, string>();
+    const midiVelVars = new Map<string, string>();
+
+    for (const sources of gateInSources.values()) {
+        for (const srcId of sources) {
+            if (nodeMap.get(srcId)?.type === "midi" && !midiGateVars.has(srcId)) {
+                midiGateVars.set(srcId, alloc(`${varNames.get(srcId)!}Gate`));
+            }
+        }
+    }
 
     const cvDepthKey: Record<"pitch" | "cutoff" | "gain", string> = {
         pitch: "pitchDepth",
@@ -136,30 +156,45 @@ export function patchToSvelte(patch: SynthPatch): string {
         gain: "gainDepth"
     };
 
-    for (const [key, sourceIds] of cvInSources) {
+    for (const [key, sourceRefs] of cvInSources) {
         const dot = key.indexOf(".");
         const targetId = key.slice(0, dot);
-        const portId = key.slice(dot + 1) as "pitch" | "cutoff" | "gain";
+        const portId = key.slice(dot + 1) as CvTargetPortId;
         const targetNode = nodeMap.get(targetId);
-        if (!targetNode || sourceIds.length === 0) continue;
+        if (!targetNode || sourceRefs.length === 0) continue;
 
-        const depth = Number(paramsMap.get(targetId)?.[cvDepthKey[portId]] ?? 1);
-        const singleSourceType = sourceIds.length === 1 ? nodeMap.get(sourceIds[0])?.type : undefined;
+        const depth =
+            portId === "voct"
+                ? 1200
+                : Number(paramsMap.get(targetId)?.[cvDepthKey[portId]] ?? 1);
+        const singleSource = sourceRefs.length === 1 ? sourceRefs[0] : undefined;
+        const singleSourceType = singleSource ? nodeMap.get(singleSource.nodeId)?.type : undefined;
         const supportsDirectTarget = singleSourceType === "lfo" || singleSourceType === "envelope";
 
-        if (sourceIds.length === 1 && depth === 1 && supportsDirectTarget) {
-            const srcId = sourceIds[0];
-            const list = directModTargets.get(srcId) ?? [];
+        if (singleSource && depth === 1 && supportsDirectTarget) {
+            const list = directModTargets.get(singleSource.nodeId) ?? [];
             list.push({ targetId, portId });
-            directModTargets.set(srcId, list);
+            directModTargets.set(singleSource.nodeId, list);
             referencedNodeTypes.set(targetId, targetNode.type);
         } else {
             usedComponents.add("CvGain");
-            cvGainsToEmit.push({ targetId, portId, sourceIds, depth });
-            for (const srcId of sourceIds) {
-                referencedCvVars.add(srcId);
-                const srcNode = nodeMap.get(srcId);
-                if (srcNode) referencedNodeTypes.set(srcId, srcNode.type);
+            cvGainsToEmit.push({ targetId, portId, sources: sourceRefs, depth });
+            for (const src of sourceRefs) {
+                const srcNode = nodeMap.get(src.nodeId);
+                if (!srcNode) continue;
+                if (srcNode.type === "midi") {
+                    const base = varNames.get(src.nodeId)!;
+                    if (src.portId === "vel") {
+                        if (!midiVelVars.has(src.nodeId)) {
+                            midiVelVars.set(src.nodeId, alloc(`${base}Vel`));
+                        }
+                    } else if (!midiPitchVars.has(src.nodeId)) {
+                        midiPitchVars.set(src.nodeId, alloc(`${base}Pitch`));
+                    }
+                } else {
+                    referencedCvVars.add(src.nodeId);
+                    referencedNodeTypes.set(src.nodeId, srcNode.type);
+                }
             }
             referencedNodeTypes.set(targetId, targetNode.type);
         }
@@ -191,8 +226,9 @@ export function patchToSvelte(patch: SynthPatch): string {
         return `outputNode={[${exprs.join(", ")}]}`;
     }
 
-    function formatParamExpr(targetId: string, portId: "pitch" | "cutoff" | "gain", inArray: boolean): string {
+    function formatParamExpr(targetId: string, portId: CvTargetPortId, inArray: boolean): string {
         const v = varNames.get(targetId)!;
+        if (portId === "voct") return `${v}?.detuneParam`;
         if (portId === "pitch") {
             const fmMode = paramsMap.get(targetId)?.fmMode;
             return fmMode === "linear" ? `${v}?.frequencyParam` : `${v}?.detuneParam`;
@@ -297,7 +333,9 @@ export function patchToSvelte(patch: SynthPatch): string {
             case "envelope": {
                 usedComponents.add("Envelope");
                 const gateSources = (gateInSources.get(node.id) ?? [])
-                    .map((id) => varNames.get(id))
+                    .map((id) =>
+                        nodeMap.get(id)?.type === "midi" ? midiGateVars.get(id) : varNames.get(id)
+                    )
                     .filter((name): name is string => Boolean(name));
                 const gateAttr =
                     gateSources.length === 0
@@ -349,11 +387,39 @@ export function patchToSvelte(patch: SynthPatch): string {
                 usedComponents.add("GateButton");
                 break;
             }
+            case "midi": {
+                usedComponents.add("MidiInput");
+                const attrs: string[] = [];
+                if (typeof params.device === "string" && params.device !== "all") {
+                    attrs.push(`deviceId=${formatLiteral(params.device)}`);
+                }
+                if (Number(params.channel) !== 0) {
+                    attrs.push(`channel={${params.channel}}`);
+                }
+                const gateVar = midiGateVars.get(node.id);
+                if (gateVar) attrs.push(`bind:gate={${gateVar}}`);
+                const pitchVar = midiPitchVars.get(node.id);
+                if (pitchVar) attrs.push(`bind:pitchNode={${pitchVar}}`);
+                const velVar = midiVelVars.get(node.id);
+                if (velVar) attrs.push(`bind:velocityNode={${velVar}}`);
+                const attrStr = attrs.length > 0 ? ` ${attrs.join(" ")}` : "";
+                templateLines.push(`<MidiInput${attrStr} />`);
+                break;
+            }
         }
     }
 
+    function formatCvSourceVar(ref: PortRef): string {
+        if (nodeMap.get(ref.nodeId)?.type === "midi") {
+            return (ref.portId === "vel"
+                ? midiVelVars.get(ref.nodeId)
+                : midiPitchVars.get(ref.nodeId))!;
+        }
+        return varNames.get(ref.nodeId)!;
+    }
+
     for (const cv of cvGainsToEmit) {
-        const srcVars = cv.sourceIds.map((id) => varNames.get(id)!);
+        const srcVars = cv.sources.map(formatCvSourceVar);
         const srcAttr =
             srcVars.length === 1 ? `source={${srcVars[0]}}` : `sources={[${srcVars.join(", ")}]}`;
         const targetExpr = formatParamExpr(cv.targetId, cv.portId, false);
@@ -388,6 +454,9 @@ export function patchToSvelte(patch: SynthPatch): string {
         const cls = nodeClassByType[nodeType];
         if (cls) usedClassNames.add(cls);
     }
+    if (midiPitchVars.size > 0 || midiVelVars.size > 0) {
+        usedClassNames.add("ConstantCvNode");
+    }
     for (const cls of usedClassNames) {
         typeImports.push(NODE_TYPE_IMPORTS[cls]);
     }
@@ -397,6 +466,12 @@ export function patchToSvelte(patch: SynthPatch): string {
     const stateDecls: string[] = [];
     for (const gateNode of gateNodes) {
         stateDecls.push(`let ${varNames.get(gateNode.id)!} = $state(false);`);
+    }
+    for (const gateVar of midiGateVars.values()) {
+        stateDecls.push(`let ${gateVar} = $state(false);`);
+    }
+    for (const cvVar of [...midiPitchVars.values(), ...midiVelVars.values()]) {
+        stateDecls.push(`let ${cvVar} = $state<ConstantCvNode | null>(null);`);
     }
     for (const node of patch.nodes) {
         if (!referencedNodeTypes.has(node.id) && !referencedCvVars.has(node.id)) continue;

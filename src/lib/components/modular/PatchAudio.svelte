@@ -6,6 +6,7 @@
     import type { AudioParamTargets } from "$lib/audio/framework/useAutomationNode.svelte";
     import { useSilentSink } from "$lib/audio/framework/useSilentSink.svelte";
     import CascadingFilterNode from "$lib/audio/nodes/CascadingFilterNode";
+    import type ConstantCvNode from "$lib/audio/nodes/ConstantCvNode";
     import type { CvSourceNode } from "$lib/audio/nodes/CvGainNode";
     import type EnvelopeNode from "$lib/audio/nodes/EnvelopeNode";
     import type { FilterType } from "$lib/audio/nodes/FilterResponseAnalyzer";
@@ -18,24 +19,25 @@
     import Envelope from "$lib/components/audio/nodes/Envelope.svelte";
     import Filter from "$lib/components/audio/nodes/Filter.svelte";
     import Lfo from "$lib/components/audio/nodes/Lfo.svelte";
+    import MidiInput from "$lib/components/audio/nodes/MidiInput.svelte";
     import Noise from "$lib/components/audio/nodes/Noise.svelte";
     import Osc from "$lib/components/audio/nodes/Osc.svelte";
     import SuperSaw from "$lib/components/audio/nodes/SuperSaw.svelte";
     import Vca from "$lib/components/audio/nodes/Vca.svelte";
-    import { getEdgeKind, parsePortRef } from "$lib/modular/graph";
+    import { formatPortRef, getEdgeKind, parsePortRef } from "$lib/modular/graph";
     import { resolveNodeParams } from "$lib/modular/modules";
-    import type { ParamValue, PatchNodeSpec, SynthPatch } from "$lib/modular/types";
+    import type { ParamValue, PatchNodeSpec, PortRef, SynthPatch } from "$lib/modular/types";
 
-    type CvPortId = "pitch" | "cutoff" | "gain";
+    type CvPortId = "voct" | "pitch" | "cutoff" | "gain";
 
     interface CvInputGroup {
         key: string;
         targetId: string;
         portId: CvPortId;
-        sourceIds: string[];
+        sources: PortRef[];
     }
 
-    const CV_DEPTH_KEYS: Readonly<Record<CvPortId, string>> = {
+    const CV_DEPTH_KEYS: Readonly<Record<Exclude<CvPortId, "voct">, string>> = {
         pitch: "pitchDepth",
         cutoff: "cutoffDepth",
         gain: "gainDepth"
@@ -43,20 +45,22 @@
 
     let {
         patch,
-        gates = {},
+        gates = $bindable<Record<string, boolean>>({}),
+        midiNotes = $bindable<Record<string, number | null>>({}),
         outputNode,
         audioNodes = $bindable<Record<string, RoutedAudioNode | null>>({}),
         outputBus = $bindable<RoutedAudioNode | null>(null)
     }: {
         patch: SynthPatch;
-        gates?: Readonly<Record<string, boolean>>;
+        gates?: Record<string, boolean>;
+        midiNotes?: Record<string, number | null>;
         outputNode?: RoutedAudioNode | null;
         audioNodes?: Record<string, RoutedAudioNode | null>;
         outputBus?: RoutedAudioNode | null;
     } = $props();
 
     let internalOutputBus = $state<VcaNode | null>(null);
-    let automationNodes = $state<Record<string, AutomationNode | null>>({});
+    let automationPorts = $state<Record<string, AutomationNode | null>>({});
 
     $effect(() => {
         outputBus = internalOutputBus;
@@ -68,9 +72,21 @@
         }
     }
 
-    function setAutomationNode(id: string, instance: AutomationNode | null) {
-        if (automationNodes[id] !== instance) {
-            automationNodes[id] = instance;
+    function setAutomationPort(portKey: string, instance: AutomationNode | null) {
+        if (automationPorts[portKey] !== instance) {
+            automationPorts[portKey] = instance;
+        }
+    }
+
+    function setGate(id: string, active: boolean) {
+        if (Boolean(gates[id]) !== active) {
+            gates[id] = active;
+        }
+    }
+
+    function setMidiNote(id: string, note: number | null) {
+        if ((midiNotes[id] ?? null) !== note) {
+            midiNotes[id] = note;
         }
     }
 
@@ -82,9 +98,16 @@
                     delete audioNodes[id];
                 }
             }
-            for (const id of Object.keys(automationNodes)) {
+            for (const key of Object.keys(automationPorts)) {
+                const dot = key.indexOf(".");
+                const nodeId = dot > 0 ? key.slice(0, dot) : key;
+                if (!validIds.has(nodeId)) {
+                    delete automationPorts[key];
+                }
+            }
+            for (const id of Object.keys(midiNotes)) {
                 if (!validIds.has(id)) {
-                    delete automationNodes[id];
+                    delete midiNotes[id];
                 }
             }
         });
@@ -122,6 +145,7 @@
                     gateInIds.set(tgt.nodeId, sources);
                 }
             } else if (
+                tgt.portId === "voct" ||
                 tgt.portId === "pitch" ||
                 tgt.portId === "cutoff" ||
                 tgt.portId === "gain"
@@ -133,12 +157,12 @@
                         key,
                         targetId: tgt.nodeId,
                         portId: tgt.portId,
-                        sourceIds: []
+                        sources: []
                     };
                     cvMap.set(key, group);
                 }
-                if (!group.sourceIds.includes(src.nodeId)) {
-                    group.sourceIds.push(src.nodeId);
+                if (!group.sources.some((s) => s.nodeId === src.nodeId && s.portId === src.portId)) {
+                    group.sources.push(src);
                 }
             }
         }
@@ -174,19 +198,24 @@
         return sourceIds.some((id) => Boolean(gates[id]));
     }
 
-    function getCvSources(sourceIds: readonly string[]): CvSourceNode[] {
-        return sourceIds
-            .map((id) => automationNodes[id] ?? audioNodes[id])
+    function getCvSources(sources: readonly PortRef[]): CvSourceNode[] {
+        return sources
+            .map((src) => automationPorts[formatPortRef(src.nodeId, src.portId)] ?? audioNodes[src.nodeId])
             .filter((n): n is CvSourceNode => n != null);
     }
 
     function getCvDepth(targetId: string, portId: CvPortId): number {
+        if (portId === "voct") return 1200;
         return Number(resolvedParams.get(targetId)?.[CV_DEPTH_KEYS[portId]] ?? 1);
     }
 
     function getCvTargetParam(targetId: string, portId: CvPortId): AudioParamTargets {
         const target = audioNodes[targetId];
-        if (portId === "pitch" && (target instanceof OscNode || target instanceof SuperSawNode)) {
+        if (
+            (portId === "voct" || portId === "pitch") &&
+            (target instanceof OscNode || target instanceof SuperSawNode)
+        ) {
+            if (portId === "voct") return target.detuneParam;
             return resolvedParams.get(targetId)?.fmMode === "linear"
                 ? target.frequencyParam
                 : target.detuneParam;
@@ -270,8 +299,30 @@
             rate={Number(params.rate)}
             targetParam={null}
             bind:node={
-                () => (automationNodes[node.id] as LfoNode | null) ?? null,
-                (instance) => setAutomationNode(node.id, instance)
+                () => (automationPorts[`${node.id}.out`] as LfoNode | null) ?? null,
+                (instance) => setAutomationPort(`${node.id}.out`, instance)
+            }
+        />
+    {:else if node.type === "midi"}
+        <MidiInput
+            name={node.id}
+            deviceId={String(params.device)}
+            channel={Number(params.channel)}
+            bind:gate={
+                () => Boolean(gates[node.id]),
+                (active) => setGate(node.id, active)
+            }
+            bind:note={
+                () => midiNotes[node.id] ?? null,
+                (n) => setMidiNote(node.id, n)
+            }
+            bind:pitchNode={
+                () => (automationPorts[`${node.id}.pitch`] as ConstantCvNode | null) ?? null,
+                (instance) => setAutomationPort(`${node.id}.pitch`, instance)
+            }
+            bind:velocityNode={
+                () => (automationPorts[`${node.id}.vel`] as ConstantCvNode | null) ?? null,
+                (instance) => setAutomationPort(`${node.id}.vel`, instance)
             }
         />
     {:else if node.type === "envelope"}
@@ -284,8 +335,8 @@
             gate={isEnvelopeGated(node.id)}
             targetParam={null}
             bind:node={
-                () => (automationNodes[node.id] as EnvelopeNode | null) ?? null,
-                (instance) => setAutomationNode(node.id, instance)
+                () => (automationPorts[`${node.id}.out`] as EnvelopeNode | null) ?? null,
+                (instance) => setAutomationPort(`${node.id}.out`, instance)
             }
         />
     {:else if node.type === "scope" || node.type === "frequency"}
@@ -314,7 +365,7 @@
 {#each routing.cvInputs as cv (cv.key)}
     <CvGain
         name={`cv_${cv.key}`}
-        sources={getCvSources(cv.sourceIds)}
+        sources={getCvSources(cv.sources)}
         gain={getCvDepth(cv.targetId, cv.portId)}
         targetParam={getCvTargetParam(cv.targetId, cv.portId)}
     />
