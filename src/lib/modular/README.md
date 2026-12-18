@@ -1,0 +1,12 @@
+# Modular Synthesizer (`src/lib/modular`)
+
+Domain model, graph validation, `@xyflow/svelte` adapter, and Svelte 5 code exporter for the free-patching modular synthesizer.
+
+- `types.ts`: Schema types for modules, typed `audio` / `cv` / `gate` ports, parameter specs, and serializable `SynthPatch` graphs.
+- `modules.ts`: Module registry (`MODULES`, `MODULE_LIST`) defining `osc`, `noise`, `filter`, `vca`, `lfo`, `gate`, `envelope`, `scope`, and `output` along with parameter normalization helpers.
+- `graph.ts`: Connection validation (`canConnect`) enforcing matching port kinds, no self-loops or duplicates, and acyclic audio routing.
+- `patchFlow.ts`: Bidirectional conversion between `SynthPatch` and `@xyflow/svelte` nodes and edges (`patchToFlow`, `flowToPatch`).
+- `exportSvelte.ts`: Generates standalone Svelte 5 component markup (`patchToSvelte`) using native `$lib/components/audio/nodes/*` components.
+- `defaultPatch.ts`: Initial playable subtractive patch (`DEFAULT_PATCH`) loaded on `/sandbox`.
+
+UI components and the reactive Svelte-native audio runtime live in `src/lib/components/modular/` (`ModularSynth.svelte`, `PatchAudio.svelte`, `PatchModuleNode.svelte`, `PatchEdge.svelte`, `patchContext.ts`), rendered on `/sandbox`.
