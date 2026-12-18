@@ -41,6 +41,7 @@
   style="touch-action: none; -webkit-touch-callout: none;"
   onpointerdown={() => setGate(true)}
   onpointerup={() => setGate(false)}
+  onpointercancel={() => setGate(false)}
   onpointerleave={() => setGate(false)}
   oncontextmenu={(e) => e.preventDefault()}
 >

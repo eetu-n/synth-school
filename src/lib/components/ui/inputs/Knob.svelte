@@ -1,6 +1,20 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
 
+  interface Props {
+    value?: number;
+    min?: number;
+    max?: number;
+    step?: number;
+    label?: string;
+    size?: number;
+    scale?: "linear" | "log" | "exp";
+    exponent?: number;
+    unit?: string;
+    defaultValue?: number;
+    onInteract?: (active: boolean) => void;
+  }
+
   let {
     value = $bindable(0),
     min = 0,
@@ -12,10 +26,13 @@
     exponent = 2,     // Used if scale is "exp"
     unit = "",
     defaultValue = value,
-    onInteract = undefined as ((active: boolean) => void) | undefined,
-  } = $props();
+    onInteract,
+  }: Props = $props();
+
+  const labelId = $props.id();
 
   let isDragging = $state(false);
+  let activePointerId: number | null = null;
   let startY = $state(0);
   let startPercent = $state(0);
   let isPulsing = false;
@@ -49,6 +66,7 @@
       clearTimeout(pulseTimer);
       pulseTimer = null;
     }
+    activePointerId = null;
     isDragging = false;
     isPulsing = false;
     if (lastReportedActive) {
@@ -61,11 +79,13 @@
   const CIRCUMFERENCE = 263.9;
 
   const range = $derived(max - min);
-  
+
   function valueToPercent(v: number) {
+    if (range <= 0) return 0;
     const clampedV = Math.max(min, Math.min(max, v));
     if (scale === "log") {
       const safeMin = min <= 0 ? 0.1 : min;
+      if (max <= safeMin) return 0;
       return Math.log(Math.max(safeMin, clampedV) / safeMin) / Math.log(max / safeMin);
     } else if (scale === "exp") {
       return Math.pow((clampedV - min) / range, 1 / exponent);
@@ -74,9 +94,11 @@
   }
 
   function percentToValue(p: number) {
+    if (range <= 0) return min;
     const clampedP = Math.max(0, Math.min(1, p));
     if (scale === "log") {
       const safeMin = min <= 0 ? 0.1 : min;
+      if (max <= safeMin) return min;
       return safeMin * Math.pow(max / safeMin, clampedP);
     } else if (scale === "exp") {
       return min + Math.pow(clampedP, exponent) * range;
@@ -98,31 +120,35 @@
     const suffix = unit ? (unit === "%" ? "%" : ` ${unit}`) : "";
     return `${sign}${numStr}${suffix}`;
   });
-  
+
   // Rotation for the pointer (7:30 to 4:30)
   const rotation = $derived(percent * 270 - 135);
 
   function handlePointerDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    activePointerId = e.pointerId;
     isDragging = true;
     syncActive();
     startY = e.clientY;
     startPercent = valueToPercent(value);
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
 
   function handlePointerMove(e: PointerEvent) {
-    if (!isDragging) return;
+    if (!isDragging || e.pointerId !== activePointerId) return;
 
     const deltaY = startY - e.clientY;
-    const sensitivity = 0.002; 
+    const sensitivity = 0.002;
     let newPercent = Math.max(0, Math.min(1, startPercent + (deltaY * sensitivity)));
-    
+
     let newValue = percentToValue(newPercent);
     newValue = Math.round(newValue / step) * step;
     value = Math.max(min, Math.min(max, newValue));
   }
 
-  function handlePointerUp() {
+  function handlePointerUp(e: PointerEvent) {
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
+    activePointerId = null;
     isDragging = false;
     syncActive();
   }
@@ -131,11 +157,11 @@
     e.preventDefault();
     const delta = -e.deltaY;
     const direction = delta > 0 ? 1 : -1;
-    
+
     let currentP = valueToPercent(value);
     let newP = Math.max(0, Math.min(1, currentP + (direction * 0.01)));
     let newValue = percentToValue(newP);
-    
+
     newValue = Math.round(newValue / step) * step;
     value = Math.max(min, Math.min(max, newValue));
     triggerPulse();
@@ -163,18 +189,18 @@
   }
 </script>
 
-<div class="flex flex-col items-center gap-1 select-none" style="width: {size}px;">
+<div class="flex flex-col items-center gap-1 select-none" style="min-width: {size}px;">
   {#if label}
-    <span id="knob-label-{label}" class="text-[10px] uppercase font-black tracking-wider text-base-content/40 leading-none mb-1 text-center">{label}</span>
+    <span id={labelId} class="text-[10px] uppercase font-black tracking-wider text-base-content/40 leading-none mb-1 text-center">{label}</span>
   {/if}
-  
-  <div 
+
+  <div
     role="slider"
     aria-valuemin={min}
     aria-valuemax={max}
     aria-valuenow={value}
     aria-valuetext={formattedValue}
-    aria-labelledby={label ? `knob-label-${label}` : undefined}
+    aria-labelledby={label ? labelId : undefined}
     tabindex="0"
     class="relative cursor-ns-resize group outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-full"
     style="width: {size}px; height: {size}px;"
@@ -231,10 +257,10 @@
     </svg>
 
     <!-- Knob Face -->
-    <div 
+    <div
       class="absolute inset-0 flex items-center justify-center pointer-events-none"
     >
-      <div 
+      <div
         class="w-[78%] h-[78%] bg-base-100 rounded-full shadow-md border-2 border-base-300 flex items-center justify-center transition-transform duration-75"
         style="transform: rotate({rotation}deg);"
       >
@@ -244,7 +270,7 @@
     </div>
   </div>
 
-  <span class="text-[10px] font-mono font-bold text-base-content/60 bg-base-300/30 px-1.5 py-0.5 rounded leading-none mt-1">
+  <span class="text-[10px] font-mono font-bold text-base-content/60 bg-base-300/30 px-1.5 py-0.5 rounded leading-none mt-1 whitespace-nowrap">
     {formattedValue}
   </span>
 </div>
